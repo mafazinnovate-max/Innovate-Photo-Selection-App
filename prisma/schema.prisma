@@ -5,6 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
 }
 
 model Event {
@@ -63,26 +64,26 @@ model Image {
   fileName       String?
 
   // Duplicate detection
-  fileHash       String?
-  storageKey     String?  @unique
+  fileHash   String?
+  storageKey String? @unique
 
   // Event reference for duplicate validation
-  eventId        String?
+  eventId String?
 
   // R2 optimized image keys
-  optimizedKey   String?
-  thumbnailKey   String?
+  optimizedKey String?
+  thumbnailKey String?
 
   // Compression tracking
-  processingStatus   String   @default("COMPLETED")
-  processingAttempts Int     @default(0)
+  processingStatus   String    @default("COMPLETED")
+  processingAttempts Int       @default(0)
   processingError    String?
   processedAt        DateTime?
 
   // Storage tracking
-  originalSize   BigInt?
-  optimizedSize  BigInt?
-  thumbnailSize  BigInt?
+  originalSize  BigInt?
+  optimizedSize BigInt?
+  thumbnailSize BigInt?
 
   processingStartedAt DateTime?
   originalDeletedAt   DateTime?
@@ -90,9 +91,9 @@ model Image {
   folder     Folder      @relation(fields: [folderId], references: [id], onDelete: Cascade)
   selections Selection[]
 
+  @@unique([eventId, fileHash])
   @@index([fileHash])
   @@index([eventId, processingStatus])
-  @@unique([eventId, fileHash])
 }
 
 model Selection {
@@ -118,35 +119,36 @@ model GalleryAccess {
 }
 
 model Studio {
-  id            String   @id @default(cuid())
-  name          String
-  createdAt     DateTime @default(now())
-  logoUrl       String?
+  id                   String   @id @default(cuid())
+  name                 String
+  createdAt            DateTime @default(now())
+  logoUrl              String?
   logoStorageKey       String?
   logoOptimizedKey     String?
   logoThumbnailKey     String?
-  logoProcessingStatus String @default("COMPLETED")
-  logoZoom      Float    @default(1)
-  logoPositionX Float    @default(0)
-  logoPositionY Float    @default(0)
-  email         String?
-  phone         String?
-  address       String?
-  city          String?
-  state         String?
-  country       String   @default("India")
-  website       String?
-  description   String?
-  internalNotes String?
-  isActive      Boolean  @default(true)
+  logoProcessingStatus String   @default("COMPLETED")
+  logoZoom             Float    @default(1)
+  logoPositionX        Float    @default(0)
+  logoPositionY        Float    @default(0)
+  email                String?
+  phone                String?
+  address              String?
+  city                 String?
+  state                String?
+  country              String   @default("India")
+  website              String?
+  description          String?
+  internalNotes        String?
+  isActive             Boolean  @default(true)
 
-  admins       Admin[]
-  events       Event[]
-  Subscription Subscription[]
+  admins           Admin[]
+  events           Event[]
+  Subscription     Subscription[]
   documentSettings StudioDocumentSettings?
   documents        StudioDocument[]
-  externalEvents ExternalEvent[]
-  profile StudioProfile?
+  externalEvents   ExternalEvent[]
+  profile          StudioProfile?
+  review           StudioReview?
 }
 
 model Admin {
@@ -160,36 +162,37 @@ model Admin {
   email    String?
   studioId String
 
-  studio Studio @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  studio     Studio      @relation(fields: [studioId], references: [id], onDelete: Cascade)
   authSecret AuthSecret?
 }
 
 model SuperAdmin {
-  id                   String   @id @default(cuid())
-  username             String   @unique
-  passwordHash         String
-  name                 String?
-  email                String?   @unique
-  logoUrl              String?
-  logoStorageKey       String?
-  passwordUpdatedAt    DateTime?
-  passwordResetToken   String?   @unique
-  passwordResetExpiry  DateTime?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @default(now()) @updatedAt
-  authSecret           AuthSecret?
+  id                  String         @id @default(cuid())
+  username            String         @unique
+  passwordHash        String
+  name                String?
+  email               String?        @unique
+  logoUrl             String?
+  logoStorageKey      String?
+  passwordUpdatedAt   DateTime?
+  passwordResetToken  String?        @unique
+  passwordResetExpiry DateTime?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @default(now()) @updatedAt
+  authSecret          AuthSecret?
+  processedReviews    StudioReview[] @relation("StudioReviewProcessedBy")
 }
 
 model AuthSecret {
-  id           String      @id @default(cuid())
-  secret       String      @unique
-  createdAt    DateTime    @default(now())
+  id        String   @id @default(cuid())
+  secret    String   @unique
+  createdAt DateTime @default(now())
 
-  adminId      String?     @unique
-  superAdminId String?     @unique
+  adminId      String? @unique
+  superAdminId String? @unique
 
-  admin        Admin?      @relation(fields: [adminId], references: [id], onDelete: Cascade)
-  superAdmin   SuperAdmin? @relation(fields: [superAdminId], references: [id], onDelete: Cascade)
+  admin      Admin?      @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  superAdmin SuperAdmin? @relation(fields: [superAdminId], references: [id], onDelete: Cascade)
 }
 
 model Subscription {
@@ -221,32 +224,37 @@ enum FolderSelectionStatus {
   COMPLETED
 }
 
+enum StudioReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
 
 model StudioDocumentSettings {
-  id             String   @id @default(cuid())
-  studioId       String   @unique
+  id       String @id @default(cuid())
+  studioId String @unique
 
   faqContent      Json?
   termsContent    Json?
   policiesContent Json?
 
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   studio Studio @relation(fields: [studioId], references: [id], onDelete: Cascade)
 }
 
 model StudioDocument {
-  id             String   @id @default(cuid())
-  studioId       String
+  id       String @id @default(cuid())
+  studioId String
 
-  documentType   String
-  clientName     String
-  eventName      String?
-  eventDate      DateTime?
+  documentType String
+  clientName   String
+  eventName    String?
+  eventDate    DateTime?
 
   // Complete form data at the time of document creation
-  documentData   Json
+  documentData Json
 
   // Studio details snapshot at the time of creation
   studioSnapshot Json
@@ -254,8 +262,8 @@ model StudioDocument {
   // FAQ, Terms & Conditions and Policies snapshots
   sectionsSnapshot Json
 
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   studio Studio @relation(fields: [studioId], references: [id], onDelete: Cascade)
 
@@ -264,8 +272,8 @@ model StudioDocument {
 }
 
 model ExternalEvent {
-  id           String   @id @default(cuid())
-  studioId     String
+  id       String @id @default(cuid())
+  studioId String
 
   name         String
   clientName   String
@@ -276,8 +284,8 @@ model ExternalEvent {
   description  String?
   hardDiskName String?
 
-  createdAt    DateTime @default(now())
-  updatedAt   DateTime @default(now()) @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 
   studio Studio @relation(fields: [studioId], references: [id], onDelete: Cascade)
 
@@ -285,47 +293,47 @@ model ExternalEvent {
 }
 
 model StudioProfile {
-  id        String   @id @default(cuid())
-  studioId  String   @unique
+  id       String @id @default(cuid())
+  studioId String @unique
 
-  templateKey  String   @default("template-1")
-  publicSlug   String?  @unique
-  isPublished  Boolean  @default(false)
+  templateKey String  @default("template-1")
+  publicSlug  String? @unique
+  isPublished Boolean @default(false)
 
-  studioName     String
-  logoUrl        String?
-  description    String?
-  shortTagline   String?
-  coverPhotoUrl  String?
+  studioName    String
+  logoUrl       String?
+  description   String?
+  shortTagline  String?
+  coverPhotoUrl String?
 
   logoStorageKey       String?
   logoOptimizedKey     String?
   logoThumbnailKey     String?
-  logoProcessingStatus String @default("COMPLETED")
-  
+  logoProcessingStatus String  @default("COMPLETED")
+
   coverStorageKey       String?
   coverOptimizedKey     String?
   coverThumbnailKey     String?
-  coverProcessingStatus String @default("COMPLETED")
+  coverProcessingStatus String  @default("COMPLETED")
 
-  ownerName      String?
-  ownerPhone     String?
+  ownerName  String?
+  ownerPhone String?
 
-  phoneNumber    String?
-  email          String?
-  address        String?
-  location       String?
+  phoneNumber String?
+  email       String?
+  address     String?
+  location    String?
 
-  instagramUrl   String?
-  websiteUrl     String?
-  facebookUrl    String?
-  youtubeUrl     String?
-  otherLinks     String?
+  instagramUrl String?
+  websiteUrl   String?
+  facebookUrl  String?
+  youtubeUrl   String?
+  otherLinks   String?
 
   additionalInfo String?
 
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   studio          Studio                   @relation(fields: [studioId], references: [id], onDelete: Cascade)
   packages        StudioProfilePackage[]
@@ -333,16 +341,16 @@ model StudioProfile {
 }
 
 model StudioProfilePackage {
-  id          String   @id @default(cuid())
-  profileId   String
+  id        String @id @default(cuid())
+  profileId String
 
   name        String
-  price       String   @default("")
+  price       String @default("")
   description String
-  sortOrder   Int      @default(0)
+  sortOrder   Int    @default(0)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   profile StudioProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
@@ -350,31 +358,31 @@ model StudioProfilePackage {
 }
 
 model StudioProfilePortfolio {
-  id        String   @id @default(cuid())
+  id        String @id @default(cuid())
   profileId String
 
   imageUrl  String
   publicId  String?
-  sortOrder Int      @default(0)
+  sortOrder Int     @default(0)
 
-  storageKey       String?
-  optimizedKey     String?
-  thumbnailKey     String?
-  processingStatus String @default("COMPLETED")
-  processingAttempts Int @default(0)
-  processingError String?
-  processedAt     DateTime?
+  storageKey         String?
+  optimizedKey       String?
+  thumbnailKey       String?
+  processingStatus   String    @default("COMPLETED")
+  processingAttempts Int       @default(0)
+  processingError    String?
+  processedAt        DateTime?
 
-  originalSize    BigInt?
-  optimizedSize   BigInt?
-  thumbnailSize  BigInt?
+  originalSize  BigInt?
+  optimizedSize BigInt?
+  thumbnailSize BigInt?
 
   createdAt DateTime @default(now())
 
   profile StudioProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
-   @@index([profileId, sortOrder])
-   @@index([profileId, processingStatus])
+  @@index([profileId, sortOrder])
+  @@index([profileId, processingStatus])
 }
 
 model Staff {
@@ -392,4 +400,31 @@ model Staff {
 
   @@unique([studioId, employeeId])
   @@index([studioId, isActive])
+}
+
+model StudioReview {
+  id       String @id @default(cuid())
+  studioId String @unique
+
+  rating Int
+  review String @db.Text
+
+  status StudioReviewStatus @default(PENDING)
+
+  isFeatured   Boolean @default(false)
+  displayOrder Int     @default(0)
+
+  approvedAt   DateTime?
+  reviewedById String?
+  adminNote    String?   @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  studio Studio @relation(fields: [studioId], references: [id], onDelete: Cascade)
+
+  reviewedBy SuperAdmin? @relation("StudioReviewProcessedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([status, isFeatured, displayOrder])
 }
