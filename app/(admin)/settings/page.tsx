@@ -15,6 +15,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import ShareYourExperience from "@/components/admin/ShareYourExperience";
 
 /* =========================================
    Logo crop constants
@@ -1710,6 +1711,8 @@ export default function SettingsPage() {
           </div>
         </div>
       </section>
+
+      <ShareYourExperience />
 
       {/* --------------------------------
           3. Change Password

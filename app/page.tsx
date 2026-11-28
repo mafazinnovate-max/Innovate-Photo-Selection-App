@@ -1,14 +1,12 @@
+import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { prisma } from "@/lib/prisma";
 import CursorRibbon from "@/components/landingpage/CursorRibbons";
-import HeroTextReveal from "@/components/landingpage/HeroTextReveal";
 import HeroFallingCards from "@/components/landingpage/HeroFallingCards";
 import HeroContentReveal from "@/components/landingpage/HeroContentReveal";
-import { motion } from "motion/react";
 import EssentialsSection from "@/components/landingpage/EssentialsSection";
 import WebsiteSection from "@/components/landingpage/WebsiteSection";
 import LandingPageSmoothScroll from "@/components/landingpage/LandingPageSmoothScroll";
-import PicknovateIntro from "@/components/landingpage/PicknovateIntro";
 import Navbar from "@/components/landingpage/Navbar";
 import BuiltAroundYouSection from "@/components/landingpage/BuiltAroundYouSection";
 import FAQCTASection from "@/components/landingpage/FAQCTASection";
@@ -20,6 +18,63 @@ const inter = Inter({
     weight: ["400", "500", "600", "700", "800"],
     display: "swap",
 });
+
+
+const SITE_URL = "https://picknnovate.innovateweddingcompany.com";
+
+export const metadata: Metadata = {
+    title: "Online Photo Selection & Studio Management Software | PICKNNOVATE",
+    description:
+        "Manage your photography business with PICKNNOVATE. Simplify online photo selection, client proofing, projects, contracts, quotations, team management and business websites.",
+    alternates: {
+        canonical: "/",
+    },
+};
+
+const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+        {
+            "@type": "Organization",
+            "@id": `${SITE_URL}/#organization`,
+            name: "PICKNNOVATE",
+            url: SITE_URL,
+            logo: `${SITE_URL}/picknovate-logo.png`,
+        },
+        {
+            "@type": "WebSite",
+            "@id": `${SITE_URL}/#website`,
+            name: "PICKNNOVATE",
+            url: SITE_URL,
+            publisher: {
+                "@id": `${SITE_URL}/#organization`,
+            },
+            inLanguage: "en-IN",
+        },
+        {
+            "@type": "SoftwareApplication",
+            "@id": `${SITE_URL}/#software`,
+            name: "PICKNNOVATE",
+            applicationCategory: "BusinessApplication",
+            operatingSystem: "Web",
+            url: SITE_URL,
+            description:
+                "An all-in-one platform for photography studios to manage online photo selection, client proofing, projects, contracts, quotations, teams and business websites.",
+            publisher: {
+                "@id": `${SITE_URL}/#organization`,
+            },
+            featureList: [
+                "Online Photo Selection",
+                "Client Photo Proofing",
+                "Project Management",
+                "Contracts and Quotations",
+                "Attendance and Payslips",
+                "Business Website Builder",
+                "Packages and Services Management",
+            ],
+        },
+    ],
+};
 
 const faqs = [
     {
@@ -148,6 +203,12 @@ export default async function Home() {
         <main
             className={`${inter.className} isolate min-h-screen overflow-x-clip scroll-smooth bg-[#14161A] text-[#F4F1EA] selection:bg-[#FFC93C] selection:text-[#14161A]`}
         >
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{
+                    __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+                }}
+            />
             {/* <PicknovateIntro />  */}
             <LandingPageSmoothScroll />
             <CursorRibbon />

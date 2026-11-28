@@ -197,9 +197,8 @@ function StepProgress({ step }: { step: Step }) {
         >
             <span className="h-1 flex-1 rounded-full bg-[#ffc93c]" />
             <span
-                className={`h-1 flex-1 rounded-full transition-colors ${
-                    step === 2 ? "bg-[#ffc93c]" : "bg-[#3a3d44]"
-                }`}
+                className={`h-1 flex-1 rounded-full transition-colors ${step === 2 ? "bg-[#ffc93c]" : "bg-[#3a3d44]"
+                    }`}
             />
         </div>
     );
