@@ -10,6 +10,7 @@ import {
     Settings,
     HardDrive,
     LogOut,
+    Star,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -23,6 +24,11 @@ const menuItems = [
         label: "Studios",
         href: "/super-admin/studios",
         icon: Building2,
+    },
+    {
+        label: "Reviews",
+        href: "/super-admin/reviews",
+        icon: Star,
     },
     {
         label: "Subscriptions",

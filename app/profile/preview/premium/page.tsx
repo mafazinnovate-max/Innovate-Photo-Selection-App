@@ -50,12 +50,12 @@ export default async function PremiumPreviewPage() {
 
     return (
         <div className="relative min-h-screen w-full overflow-x-hidden bg-white">
-            <Link
+            {/* <Link
                 href="/profile"
                 className="fixed right-5 top-5 z-[9999] rounded-full border border-white/20 bg-black/80 px-5 py-3 text-sm font-semibold text-white shadow-lg backdrop-blur-md transition hover:bg-black"
             >
                 ✕ Close Preview
-            </Link>
+            </Link> */}
 
             <PremiumTemplate />
         </div>
