@@ -36,7 +36,7 @@ export const metadata: Metadata = {
 
   keywords: [
     "PICKNNOVATE",
-    "Picnovate",
+    "Picknnovate",
     "online photo selection software",
     "photo selection app",
     "wedding photo selection software",
@@ -72,8 +72,8 @@ export const metadata: Metadata = {
     images: [
       {
         url: "/picknovate-logo.png",
-        width: 1200,
-        height: 630,
+        width: 1024,
+        height: 1024,
         alt: "PICKNNOVATE",
       },
     ],
@@ -89,8 +89,8 @@ export const metadata: Metadata = {
 
   icons: {
     icon: "/picknovate-logo.png",
-    shortcut: "/innovate-logo.png",
-    apple: "/innovate-logo.png",
+    shortcut: "/picknovate-logo.png",
+    apple: "/picknovate-logo.png",
   },
 };
 
