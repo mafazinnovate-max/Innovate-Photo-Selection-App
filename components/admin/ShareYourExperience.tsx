@@ -184,7 +184,7 @@ export default function ShareYourExperience() {
                     </div>
 
                     <p className="max-w-xl text-sm leading-6 text-zinc-400">
-                        Tell us about your experience with Picnovate. Your feedback
+                        Tell us about your experience with Picknnovate. Your feedback
                         helps us improve and helps other studios understand our service.
                     </p>
                 </div>
@@ -323,7 +323,7 @@ export default function ShareYourExperience() {
                             onChange={(e) => setReviewText(e.target.value)}
                             rows={5}
                             maxLength={2000}
-                            placeholder="Share your experience using Picnovate..."
+                            placeholder="Share your experience using Picknnovate..."
                             className="w-full resize-y rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm leading-6 text-white outline-none transition placeholder:text-zinc-600 focus:border-amber-400/60 focus:ring-2 focus:ring-amber-400/10"
                             required
                             minLength={10}
