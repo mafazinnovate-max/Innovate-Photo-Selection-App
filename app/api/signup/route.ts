@@ -280,10 +280,10 @@ export async function POST(req: Request) {
                             /*
                              * Trial limits
                              */
-                            storageLimitGb: 5,
-                            maxEvents: 2,
+                            storageLimitGb: 1,
+                            maxEvents: 1,
                             maxCustomers: 20,
-                            maxImages: 700,
+                            maxImages: 450,
 
                             studioId: studio.id,
                         },
