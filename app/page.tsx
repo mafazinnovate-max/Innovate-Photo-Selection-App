@@ -23,9 +23,9 @@ const inter = Inter({
 const SITE_URL = "https://picknnovate.innovateweddingcompany.com";
 
 export const metadata: Metadata = {
-    title: "Online Photo Selection & Studio Management Software | PICKNNOVATE",
+    title: "Photo Selection & Studio Management Software | PICKNNOVATE",
     description:
-        "Manage your photography business with PICKNNOVATE. Simplify online photo selection, client proofing, projects, contracts, quotations, team management and business websites.",
+        "PICKNNOVATE is photo selection and studio management software for photography studios. Manage client proofing, projects, contracts, quotations and teams in one place.",
     alternates: {
         canonical: "/",
     },
@@ -45,7 +45,12 @@ const structuredData = {
             "@type": "WebSite",
             "@id": `${SITE_URL}/#website`,
             name: "PICKNNOVATE",
-            url: SITE_URL,
+            alternateName: [
+                "Picknnovate",
+                "PICKNNOVATE Photography Platform",
+                "picknnovate.innovateweddingcompany.com",
+            ],
+            url: `${SITE_URL}/`,
             publisher: {
                 "@id": `${SITE_URL}/#organization`,
             },
