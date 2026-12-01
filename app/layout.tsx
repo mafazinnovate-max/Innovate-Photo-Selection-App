@@ -114,6 +114,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         {children}
         <ToastProvider />
+        <p>test checkout</p>
       </body>
     </html>
   );
