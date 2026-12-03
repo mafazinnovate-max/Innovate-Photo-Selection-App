@@ -71,7 +71,7 @@ export const metadata: Metadata = {
       "One connected workspace for photography studios. Manage photo selection, projects, documents, teams and your business website.",
     images: [
       {
-        url: "/picknovate-logo.png",
+        url: "/picknovate-logo.jpeg",
         width: 1024,
         height: 1024,
         alt: "PICKNNOVATE",
@@ -84,13 +84,13 @@ export const metadata: Metadata = {
     title: "PICKNNOVATE | Photography Studio Management Software",
     description:
       "Simplify photo selection, studio management and your photography business with PICKNNOVATE.",
-    images: ["/picknovate-logo.png"],
+    images: ["/picknovate-logo.jpeg"],
   },
 
   icons: {
-    icon: "/picknovate-logo.png",
-    shortcut: "/picknovate-logo.png",
-    apple: "/picknovate-logo.png",
+    icon: "/picknovate-logo.jpeg",
+    shortcut: "/picknovate-logo.jpeg",
+    apple: "/picknovate-logo.jpeg",
   },
 };
 
