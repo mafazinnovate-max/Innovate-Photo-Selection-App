@@ -39,7 +39,7 @@ const structuredData = {
             "@id": `${SITE_URL}/#organization`,
             name: "PICKNNOVATE",
             url: SITE_URL,
-            logo: `${SITE_URL}/picknovate-logo.png`,
+            logo: `${SITE_URL}/picknovate-logo.jpeg`,
         },
         {
             "@type": "WebSite",
