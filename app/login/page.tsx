@@ -378,15 +378,21 @@ export default function LoginPage() {
 
             const data = await res.json();
 
-            if (res.ok) {
-                if (data.role === "superadmin") {
-                    router.replace("/super-admin/dashboard");
-                } else {
-                    router.push("/dashboard");
-                }
+           if (res.ok) {
+    if (data.role === "superadmin") {
+        router.replace("/super-admin/dashboard");
+    } else if (data.role === "staff") {
+        if (data.mustChangePassword === true) {
+            router.replace("/staff/change-password");
+        } else {
+            router.replace("/staff/dashboard");
+        }
+    } else {
+        router.push("/dashboard");
+    }
 
-                return;
-            }
+    return;
+}
 
             setIsLoading(false);
 

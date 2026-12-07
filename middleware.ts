@@ -21,7 +21,8 @@ async function getSession(req: NextRequest) {
 
         if (
             payload.role !== "superadmin" &&
-            payload.role !== "admin"
+            payload.role !== "admin" &&
+            payload.role !== "staff"
         ) {
             return null;
         }
@@ -32,6 +33,10 @@ async function getSession(req: NextRequest) {
     } catch {
         return null;
     }
+}
+
+function isRouteOrChild(pathname: string, route: string) {
+    return pathname === route || pathname.startsWith(`${route}/`);
 }
 
 export async function middleware(req: NextRequest) {
@@ -52,8 +57,6 @@ export async function middleware(req: NextRequest) {
     );
 
     if (isPublicPage) {
-        // If the user opens the landing page while already logged in,
-        // take them to the appropriate dashboard.
         if (pathname === "/login") {
             const session = await getSession(req);
 
@@ -66,6 +69,12 @@ export async function middleware(req: NextRequest) {
             if (session?.role === "superadmin") {
                 return NextResponse.redirect(
                     new URL("/super-admin/dashboard", req.url)
+                );
+            }
+
+            if (session?.role === "staff") {
+                return NextResponse.redirect(
+                    new URL("/staff/dashboard", req.url)
                 );
             }
         }
@@ -110,6 +119,37 @@ export async function middleware(req: NextRequest) {
         return NextResponse.redirect(
             new URL("/login", req.url)
         );
+    }
+
+    /*
+     * Staff area
+     * Staff cannot access admin pages, including the admin /staff page.
+     */
+    if (session.role === "staff") {
+        const allowedStaffPages =
+            isRouteOrChild(pathname, "/staff/dashboard") ||
+            isRouteOrChild(pathname, "/staff/change-password");
+
+        const allowedStaffApi =
+            isRouteOrChild(pathname, "/api/staff");
+
+        if (!allowedStaffPages && !allowedStaffApi) {
+            if (pathname.startsWith("/api/")) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: "Forbidden",
+                    },
+                    {
+                        status: 403,
+                    }
+                );
+            }
+
+            return NextResponse.redirect(
+                new URL("/staff/dashboard", req.url)
+            );
+        }
     }
 
     /*
