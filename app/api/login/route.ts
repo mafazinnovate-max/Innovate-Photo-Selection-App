@@ -46,33 +46,33 @@ export async function POST(req: Request) {
             );
 
             if (passwordMatches) {
-               const authSecret =
-    await prisma.authSecret.findUnique({
-        where: {
-            superAdminId: superAdmin.id,
-        },
-    });
+                const authSecret =
+                    await prisma.authSecret.findUnique({
+                        where: {
+                            superAdminId: superAdmin.id,
+                        },
+                    });
 
-if (!authSecret) {
-    return NextResponse.json(
-        {
-            success: false,
-            message:
-                "Authentication configuration is missing. Please contact the administrator.",
-        },
-        {
-            status: 500,
-        }
-    );
-}
+                if (!authSecret) {
+                    return NextResponse.json(
+                        {
+                            success: false,
+                            message:
+                                "Authentication configuration is missing. Please contact the administrator.",
+                        },
+                        {
+                            status: 500,
+                        }
+                    );
+                }
 
-const token = await createAuthToken(
-    {
-        role: "superadmin",
-    },
-    authSecret.id,
-    authSecret.secret
-);
+                const token = await createAuthToken(
+                    {
+                        role: "superadmin",
+                    },
+                    authSecret.id,
+                    authSecret.secret
+                );
 
                 const cookieStore = await cookies();
 
@@ -84,12 +84,146 @@ const token = await createAuthToken(
                     maxAge: 60 * 60 * 24 * 7,
                 });
 
-               return NextResponse.json({
-    success: true,
-    role: "superadmin",
-    logoUrl: superAdmin.logoUrl,
-});
+                return NextResponse.json({
+                    success: true,
+                    role: "superadmin",
+                    logoUrl: superAdmin.logoUrl,
+                });
             }
+        }
+
+        /*
+         * STAFF LOGIN
+         *
+         * Staff use their generated Employee ID and password.
+         * Employee IDs are studio-scoped, so reject ambiguous matches.
+         */
+        const staffCandidates = await prisma.staff.findMany({
+            where: {
+                employeeId: username,
+            },
+            select: {
+                id: true,
+                studioId: true,
+                passwordHash: true,
+                isActive: true,
+                mustChangePassword: true,
+            },
+        });
+
+        const matchingStaff = [];
+
+        for (const staffCandidate of staffCandidates) {
+            if (typeof staffCandidate.passwordHash !== "string") {
+                continue;
+            }
+
+            const passwordMatches = await bcrypt.compare(
+                password,
+                staffCandidate.passwordHash
+            );
+
+            if (passwordMatches) {
+                matchingStaff.push(staffCandidate);
+            }
+        }
+
+        if (matchingStaff.length > 1) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message:
+                        "This Employee ID is not unique. Please contact your studio administrator.",
+                },
+                {
+                    status: 401,
+                }
+            );
+        }
+
+        const staff = matchingStaff[0];
+
+        if (staff) {
+            if (!staff.isActive) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message:
+                            "Your account is inactive. Please contact your studio administrator.",
+                    },
+                    {
+                        status: 403,
+                    }
+                );
+            }
+
+            const studio = await prisma.studio.findUnique({
+                where: {
+                    id: staff.studioId,
+                },
+                select: {
+                    isActive: true,
+                },
+            });
+
+            if (!studio || !studio.isActive) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message:
+                            "Your studio is inactive. Please contact your studio administrator.",
+                    },
+                    {
+                        status: 403,
+                    }
+                );
+            }
+
+            const authSecret =
+                await prisma.authSecret.findUnique({
+                    where: {
+                        staffId: staff.id,
+                    },
+                });
+
+            if (!authSecret) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message:
+                            "Authentication configuration is missing. Please contact your studio administrator.",
+                    },
+                    {
+                        status: 500,
+                    }
+                );
+            }
+
+            const token = await createAuthToken(
+                {
+                    role: "staff",
+                    staffId: staff.id,
+                    studioId: staff.studioId,
+                },
+                authSecret.id,
+                authSecret.secret
+            );
+
+            const cookieStore = await cookies();
+
+            cookieStore.set("auth-token", token, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === "production",
+                sameSite: "lax",
+                path: "/",
+                maxAge: 60 * 60 * 24 * 7,
+            });
+
+            return NextResponse.json({
+                success: true,
+                role: "staff",
+                mustChangePassword: staff.mustChangePassword,
+            });
         }
 
         /*
@@ -130,29 +264,27 @@ const token = await createAuthToken(
             );
         }
 
-
         const studio = await prisma.studio.findUnique({
-    where: {
-        id: admin.studioId,
-    },
-    select: {
-        isActive: true,
-    },
-});
+            where: {
+                id: admin.studioId,
+            },
+            select: {
+                isActive: true,
+            },
+        });
 
-if (!studio || !studio.isActive) {
-    return NextResponse.json(
-        {
-            success: false,
-            message:
-                "Your account is inactive. Please contact the administrator.",
-        },
-        {
-            status: 403,
+        if (!studio || !studio.isActive) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message:
+                        "Your account is inactive. Please contact the administrator.",
+                },
+                {
+                    status: 403,
+                }
+            );
         }
-    );
-}
-
 
         /*
          * Check the latest subscription for this admin's studio
@@ -213,35 +345,35 @@ if (!studio || !studio.isActive) {
          * Active subscription.
          * Create the normal admin session.
          */
-      const authSecret =
-    await prisma.authSecret.findUnique({
-        where: {
-            adminId: admin.id,
-        },
-    });
+        const authSecret =
+            await prisma.authSecret.findUnique({
+                where: {
+                    adminId: admin.id,
+                },
+            });
 
-if (!authSecret) {
-    return NextResponse.json(
-        {
-            success: false,
-            message:
-                "Authentication configuration is missing. Please contact the administrator.",
-        },
-        {
-            status: 500,
+        if (!authSecret) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message:
+                        "Authentication configuration is missing. Please contact the administrator.",
+                },
+                {
+                    status: 500,
+                }
+            );
         }
-    );
-}
 
-const token = await createAuthToken(
-    {
-        role: "admin",
-        adminId: admin.id,
-        studioId: admin.studioId,
-    },
-    authSecret.id,
-    authSecret.secret
-);
+        const token = await createAuthToken(
+            {
+                role: "admin",
+                adminId: admin.id,
+                studioId: admin.studioId,
+            },
+            authSecret.id,
+            authSecret.secret
+        );
 
         const cookieStore = await cookies();
 
