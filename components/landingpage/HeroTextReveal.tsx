@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useRef } from "react";
@@ -22,7 +23,42 @@ export default function HeroTextReveal() {
             "(prefers-reduced-motion: reduce)"
         ).matches;
 
-        // Push letters away from the cursor.
+        // Smooth letter animation using reusable GSAP quickTo functions.
+        const letterAnimations = new Map<
+            HTMLElement,
+            {
+                x: (value: number) => void;
+                y: (value: number) => void;
+                rotation: (value: number) => void;
+            }
+        >();
+
+        const getLetterAnimation = (letter: HTMLElement) => {
+            let animation = letterAnimations.get(letter);
+
+            if (!animation) {
+                animation = {
+                    x: gsap.quickTo(letter, "x", {
+                        duration: 0.45,
+                        ease: "power2.out",
+                    }),
+                    y: gsap.quickTo(letter, "y", {
+                        duration: 0.45,
+                        ease: "power2.out",
+                    }),
+                    rotation: gsap.quickTo(letter, "rotation", {
+                        duration: 0.45,
+                        ease: "power2.out",
+                    }),
+                };
+
+                letterAnimations.set(letter, animation);
+            }
+
+            return animation;
+        };
+
+        // Push letters smoothly away from the cursor.
         const moveLetters = (
             line: HTMLElement,
             clientX: number,
@@ -43,15 +79,12 @@ export default function HeroTextReveal() {
                 const dy = centerY - clientY;
                 const distance = Math.sqrt(dx * dx + dy * dy);
 
+                const animation = getLetterAnimation(letter);
+
                 if (distance >= radius || distance === 0) {
-                    gsap.to(letter, {
-                        x: 0,
-                        y: 0,
-                        rotation: 0,
-                        duration: 0.22,
-                        ease: "power2.out",
-                        overwrite: "auto",
-                    });
+                    animation.x(0);
+                    animation.y(0);
+                    animation.rotation(0);
                     return;
                 }
 
@@ -59,14 +92,11 @@ export default function HeroTextReveal() {
                 const pushX = (dx / distance) * strength * force;
                 const pushY = (dy / distance) * strength * force;
 
-                gsap.to(letter, {
-                    x: pushX,
-                    y: pushY,
-                    rotation: (dx / distance) * 5 * force,
-                    duration: 0.18,
-                    ease: "power2.out",
-                    overwrite: "auto",
-                });
+                animation.x(pushX);
+                animation.y(pushY);
+                animation.rotation(
+                    (dx / distance) * 3 * force
+                );
             });
         };
 
@@ -75,13 +105,12 @@ export default function HeroTextReveal() {
                 ".hero-letter"
             );
 
-            gsap.to(letters, {
-                x: 0,
-                y: 0,
-                rotation: 0,
-                duration: 0.3,
-                ease: "power3.out",
-                overwrite: "auto",
+            letters.forEach((letter) => {
+                const animation = getLetterAnimation(letter);
+
+                animation.x(0);
+                animation.y(0);
+                animation.rotation(0);
             });
         };
 
@@ -95,8 +124,8 @@ export default function HeroTextReveal() {
                 line,
                 pointerEvent.clientX,
                 pointerEvent.clientY,
-                24,
-                100
+                20,
+                120
             );
         };
 
@@ -109,41 +138,41 @@ export default function HeroTextReveal() {
 
         // Clicking any line shakes all three lines together.
         const handleClick = () => {
-    if (prefersReducedMotion) return;
+            if (prefersReducedMotion) return;
 
-    const allLetters = heading.querySelectorAll<HTMLElement>(
-        ".hero-letter"
-    );
+            const allLetters = heading.querySelectorAll<HTMLElement>(
+                ".hero-letter"
+            );
 
-    gsap.killTweensOf(allLetters);
+            gsap.killTweensOf(allLetters);
 
-    const timeline = gsap.timeline();
+            const timeline = gsap.timeline();
 
-    // Spread letters outward from the center of each line.
-    timeline.to(allLetters, {
-        x: (_index: number, target: HTMLElement) => {
-            const line = target.parentElement;
-            if (!line) return 0;
+            // Spread letters outward from the center of each line.
+            timeline.to(allLetters, {
+                x: (_index: number, target: HTMLElement) => {
+                    const line = target.parentElement;
+                    if (!line) return 0;
 
-            const letters = Array.from(line.children);
-            const index = letters.indexOf(target);
-            const center = (letters.length - 1) / 2;
+                    const letters = Array.from(line.children);
+                    const index = letters.indexOf(target);
+                    const center = (letters.length - 1) / 2;
 
-            return (index - center) * 6;
-        },
-        duration: 0.22,
-        ease: "power3.out",
-    });
+                    return (index - center) * 6;
+                },
+                duration: 0.22,
+                ease: "power3.out",
+            });
 
-    // Return all letters to their original positions.
-    timeline.to(allLetters, {
-        x: 0,
-        y: 0,
-        rotation: 0,
-        duration: 0.5,
-        ease: "elastic.out(1, 0.5)",
-    });
-};
+            // Return all letters to their original positions.
+            timeline.to(allLetters, {
+                x: 0,
+                y: 0,
+                rotation: 0,
+                duration: 0.5,
+                ease: "elastic.out(1, 0.5)",
+            });
+        };
 
         interactiveLines.forEach((line) => {
             line.addEventListener("pointermove", handlePointerMove);
@@ -226,6 +255,8 @@ export default function HeroTextReveal() {
                 "picknovate:intro-complete",
                 handleIntroComplete
             );
+
+            letterAnimations.clear();
 
             mm.revert();
         };
