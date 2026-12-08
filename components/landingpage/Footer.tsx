@@ -16,7 +16,7 @@ const solutionLinks = [
     { label: "Web Design & Development" },
     { label: "Custom Software Development" },
     { label: "Business Automation Solutions" },
-    { label: "Booking & Management Systems",  },
+    { label: "Booking & Management Systems", },
     { label: "Digital Marketing & Audience Growth" },
 ];
 
@@ -57,7 +57,7 @@ export default function Footer() {
             className="relative isolate overflow-hidden text-[#14161A]"
         >
             {/* ANIMATED WAVE TRANSITION */}
-                        <div
+            <div
                 aria-hidden="true"
                 className="absolute inset-x-0 bottom-0 top-[100px] z-0 bg-[#F4F1EA] sm:top-[130px]"
             />
@@ -67,9 +67,8 @@ export default function Footer() {
                 aria-hidden="true"
             >
                 <svg
-                    className={`footer-wave absolute bottom-0 left-0 h-full w-[200%] ${
-                        reduceMotion ? "footer-wave-static" : ""
-                    }`}
+                    className={`footer-wave absolute bottom-0 left-0 h-full w-[200%] ${reduceMotion ? "footer-wave-static" : ""
+                        }`}
                     viewBox="0 0 2880 180"
                     preserveAspectRatio="none"
                     fill="none"
@@ -87,7 +86,7 @@ export default function Footer() {
                             V180 H0 Z
                         "
                         fill="#F4F1EA"
-/>
+                    />
 
                     {/* YELLOW FLOWING ACCENT */}
 
@@ -111,9 +110,8 @@ export default function Footer() {
                 {/* SUBTLE SECONDARY WAVE */}
 
                 <div
-                    className={`footer-wave-glow absolute -bottom-10 left-0 h-16 w-[200%] rounded-[50%] ${
-                        reduceMotion ? "footer-wave-static" : ""
-                    }`}
+                    className={`footer-wave-glow absolute -bottom-10 left-0 h-16 w-[200%] rounded-[50%] ${reduceMotion ? "footer-wave-static" : ""
+                        }`}
                 />
             </div>
 
@@ -230,7 +228,7 @@ export default function Footer() {
                                             }}
                                         >
                                             <a
-                                                
+
                                                 className="group flex w-fit items-center gap-2 text-[12px] text-white/65 transition-colors duration-300 hover:text-[#FFC93C] sm:text-[13px]"
                                             >
                                                 <span className="h-1 w-1 shrink-0 rounded-full bg-[#FFC93C]" />
@@ -261,21 +259,21 @@ export default function Footer() {
                             </p>
 
                             <div className="mt-4 flex items-center gap-2.5">
-    {socialLinks.map(({ label, href, Icon, rotate }) => (
-        <motion.a
-            key={label}
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={label}
-            whileHover={reduceMotion ? undefined : { y: -4, rotate }}
-            whileTap={reduceMotion ? undefined : { scale: 0.92 }}
-            className="flex h-9 w-9 items-center justify-center rounded-[5px] border border-white/15 bg-white/[0.06] text-[#FFC93C] transition-colors hover:border-[#FFC93C] hover:bg-[#FFC93C]/10"
-        >
-            <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-        </motion.a>
-    ))}
-</div>
+                                {socialLinks.map(({ label, href, Icon, rotate }) => (
+                                    <motion.a
+                                        key={label}
+                                        href={href}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        aria-label={label}
+                                        whileHover={reduceMotion ? undefined : { y: -4, rotate }}
+                                        whileTap={reduceMotion ? undefined : { scale: 0.92 }}
+                                        className="flex h-9 w-9 items-center justify-center rounded-[5px] border border-white/15 bg-white/[0.06] text-[#FFC93C] transition-colors hover:border-[#FFC93C] hover:bg-[#FFC93C]/10"
+                                    >
+                                        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                                    </motion.a>
+                                ))}
+                            </div>
                         </motion.div>
                     </motion.div>
 
@@ -287,9 +285,9 @@ export default function Footer() {
                             reduceMotion
                                 ? undefined
                                 : {
-                                      y: -5,
-                                      transition: { duration: 0.3, ease },
-                                  }
+                                    y: -5,
+                                    transition: { duration: 0.3, ease },
+                                }
                         }
                         className="rounded-[24px] border border-white/[0.12] bg-[#17191D] p-6 shadow-[0_15px_45px_rgba(0,0,0,0.16)] sm:p-7 lg:p-9"
                     >
@@ -370,7 +368,7 @@ export default function Footer() {
             {/* FOOTER ANIMATION STYLES */}
 
             <style jsx global>{`
-                @keyframes picknovate-wave-flow {
+                @keyframes picknnovate-wave-flow {
                     from {
                         transform: translateX(0);
                     }
@@ -380,7 +378,7 @@ export default function Footer() {
                     }
                 }
 
-                @keyframes picknovate-wave-float {
+                @keyframes picknnovate-wave-float {
                     0%,
                     100% {
                         transform: translateX(0) translateY(0);
@@ -392,14 +390,14 @@ export default function Footer() {
                 }
 
                 .footer-wave {
-                    animation: picknovate-wave-flow 28s linear infinite;
+                    animation: picknnovate-wave-flow 28s linear infinite;
                     will-change: transform;
                 }
 
                 .footer-wave-glow {
                     background: rgba(255, 201, 60, 0.12);
                     filter: blur(22px);
-                    animation: picknovate-wave-float 12s ease-in-out infinite;
+                    animation: picknnovate-wave-float 12s ease-in-out infinite;
                     will-change: transform;
                 }
 
