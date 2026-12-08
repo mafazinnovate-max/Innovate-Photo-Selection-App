@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import StaffPayrollAmounts from "./StaffPayrollAmounts";
 
@@ -15,6 +16,52 @@ interface StaffMember {
     isActive: boolean;
     salary: string | null;
     salaryType: "MONTHLY" | "DAILY";
+    mustChangePassword: boolean;
+}
+
+const STAFF_PER_PAGE = 8;
+
+type CreateFieldErrors = {
+    fullName?: string;
+    phone?: string;
+    designation?: string;
+    joiningDate?: string;
+    email?: string;
+};
+
+function formatSalary(value: string | null) {
+    if (value === null || value === "") return "—";
+
+    const amount = Number(value);
+
+    if (!Number.isFinite(amount)) return "—";
+
+    return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 2,
+    }).format(amount);
+}
+
+function allowDigitsOnly(event: FormEvent<HTMLInputElement>) {
+    event.currentTarget.value = event.currentTarget.value.replace(/\D/g, "");
+}
+
+function allowSalaryNumbers(event: FormEvent<HTMLInputElement>) {
+    let value = event.currentTarget.value.replace(/[^\d.]/g, "");
+
+    const decimalIndex = value.indexOf(".");
+
+    if (decimalIndex !== -1) {
+        value =
+            value.slice(0, decimalIndex + 1) +
+            value.slice(decimalIndex + 1).replace(/\./g, "");
+
+        const parts = value.split(".");
+        value = `${parts[0]}.${(parts[1] ?? "").slice(0, 2)}`;
+    }
+
+    event.currentTarget.value = value;
 }
 
 export default function StaffList({
@@ -22,112 +69,201 @@ export default function StaffList({
 }: {
     staff: StaffMember[];
 }) {
+    const router = useRouter();
+
     const [search, setSearch] = useState("");
     const [activeTab, setActiveTab] = useState<
         "All" | "Active" | "Inactive"
     >("All");
 
-        const router = useRouter();
+    const [currentPage, setCurrentPage] = useState(1);
+    const [expandedStaffId, setExpandedStaffId] = useState<string | null>(
+        null,
+    );
+
     const [showCreateForm, setShowCreateForm] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
     const [createError, setCreateError] = useState("");
+    const [createFieldErrors, setCreateFieldErrors] =
+        useState<CreateFieldErrors>({});
+
     const [createdCredentials, setCreatedCredentials] = useState<{
         employeeId: string;
         temporaryPassword: string;
     } | null>(null);
 
-    const [editingStaffId, setEditingStaffId] = useState<string | null>(null);
-const [isUpdating, setIsUpdating] = useState(false);
-const [updateError, setUpdateError] = useState("");
+    const [successToast, setSuccessToast] = useState<string | null>(null);
 
-async function handleEditStaff(
-    event: FormEvent<HTMLFormElement>,
-    staffId: string,
-) {
-    event.preventDefault();
+    const fullNameRef = useRef<HTMLInputElement>(null);
+    const phoneRef = useRef<HTMLInputElement>(null);
+    const designationRef = useRef<HTMLInputElement>(null);
+    const joiningDateRef = useRef<HTMLInputElement>(null);
+    const emailRef = useRef<HTMLInputElement>(null);
 
-    setIsUpdating(true);
-    setUpdateError("");
+    const [editingStaffId, setEditingStaffId] = useState<string | null>(
+        null,
+    );
 
-    const formData = new FormData(event.currentTarget);
+    const [isUpdating, setIsUpdating] = useState(false);
+    const [updateError, setUpdateError] = useState("");
 
-    const payload = {
-        fullName: String(formData.get("fullName") ?? "").trim(),
-        phone: String(formData.get("phone") ?? "").trim(),
-        email: String(formData.get("email") ?? "").trim(),
-        designation: String(formData.get("designation") ?? "").trim(),
-        joiningDate: String(formData.get("joiningDate") ?? ""),
-        salary: String(formData.get("salary") ?? "").trim(),
-        salaryType: String(formData.get("salaryType") ?? "MONTHLY"),
-    };
+    useEffect(() => {
+        if (!successToast) return;
 
-    try {
-        const response = await fetch(`/api/admin/staff/${staffId}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
+        const timeout = window.setTimeout(() => {
+            setSuccessToast(null);
+        }, 4000);
+
+        return () => window.clearTimeout(timeout);
+    }, [successToast]);
+
+    function clearCreateFieldError(field: keyof CreateFieldErrors) {
+        setCreateFieldErrors((current) => {
+            if (!current[field]) return current;
+
+            const updated = { ...current };
+            delete updated[field];
+            return updated;
         });
+    }
 
-        const result = await response.json();
+    async function handleEditStaff(
+        event: FormEvent<HTMLFormElement>,
+        staffId: string,
+    ) {
+        event.preventDefault();
 
-        if (!response.ok) {
-            setUpdateError(
-                typeof result.error === "string"
-                    ? result.error
-                    : "Unable to update staff.",
-            );
-            return;
-        }
-
-        setEditingStaffId(null);
+        setIsUpdating(true);
         setUpdateError("");
-        router.refresh();
-    } catch {
-        setUpdateError("Unable to connect. Please try again.");
-    } finally {
-        setIsUpdating(false);
-    }
-}
 
-async function handleStaffStatusChange(
-    staffId: string,
-    isActive: boolean,
-) {
-    setUpdateError("");
-    setIsUpdating(true);
+        const formData = new FormData(event.currentTarget);
 
-    try {
-        const response = await fetch(`/api/admin/staff/${staffId}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ isActive }),
-        });
+        const payload = {
+            fullName: String(formData.get("fullName") ?? "").trim(),
+            phone: String(formData.get("phone") ?? "").trim(),
+            email: String(formData.get("email") ?? "").trim(),
+            designation: String(
+                formData.get("designation") ?? "",
+            ).trim(),
+            joiningDate: String(formData.get("joiningDate") ?? ""),
+            salary: String(formData.get("salary") ?? "").trim(),
+            salaryType: String(
+                formData.get("salaryType") ?? "MONTHLY",
+            ),
+        };
 
-        const result = await response.json();
+        try {
+            const response = await fetch(`/api/admin/staff/${staffId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
 
-        if (!response.ok) {
-            setUpdateError(
-                typeof result.error === "string"
-                    ? result.error
-                    : "Unable to update staff status.",
-            );
-            return;
+            const result = await response.json();
+
+            if (!response.ok) {
+                setUpdateError(
+                    typeof result.error === "string"
+                        ? result.error
+                        : "Unable to update staff.",
+                );
+                return;
+            }
+
+            setEditingStaffId(null);
+            setUpdateError("");
+            router.refresh();
+        } catch {
+            setUpdateError("Unable to connect. Please try again.");
+        } finally {
+            setIsUpdating(false);
         }
-
-        setEditingStaffId(null);
-        router.refresh();
-    } catch {
-        setUpdateError("Unable to connect. Please try again.");
-    } finally {
-        setIsUpdating(false);
     }
-}
+
+    async function handleStaffStatusChange(
+        staffId: string,
+        isActive: boolean,
+    ) {
+        setUpdateError("");
+        setIsUpdating(true);
+
+        try {
+            const response = await fetch(`/api/admin/staff/${staffId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ isActive }),
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                setUpdateError(
+                    typeof result.error === "string"
+                        ? result.error
+                        : "Unable to update staff status.",
+                );
+                return;
+            }
+
+            setEditingStaffId(null);
+            router.refresh();
+        } catch {
+            setUpdateError("Unable to connect. Please try again.");
+        } finally {
+            setIsUpdating(false);
+        }
+    }
 
     async function handleCreateStaff(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        setIsCreating(true);
         setCreateError("");
+        setCreateFieldErrors({});
+
+        const errors: CreateFieldErrors = {};
+
+        if (!fullNameRef.current?.value.trim()) {
+            errors.fullName = "Full name is required.";
+        }
+
+        if (!phoneRef.current?.value.trim()) {
+            errors.phone = "Phone number is required.";
+        }
+
+        if (!designationRef.current?.value.trim()) {
+            errors.designation = "Designation is required.";
+        }
+
+        if (!joiningDateRef.current?.value) {
+            errors.joiningDate = "Joining date is required.";
+        }
+
+        if (
+            emailRef.current?.value.trim() &&
+            !emailRef.current.validity.valid
+        ) {
+            errors.email = "Enter a valid email address.";
+        }
+
+        if (Object.keys(errors).length > 0) {
+            setCreateFieldErrors(errors);
+
+            if (errors.fullName) {
+                fullNameRef.current?.focus();
+            } else if (errors.phone) {
+                phoneRef.current?.focus();
+            } else if (errors.designation) {
+                designationRef.current?.focus();
+            } else if (errors.joiningDate) {
+                joiningDateRef.current?.focus();
+            } else if (errors.email) {
+                emailRef.current?.focus();
+            }
+
+            return;
+        }
+
+        setIsCreating(true);
         setCreatedCredentials(null);
 
         const form = event.currentTarget;
@@ -137,10 +273,14 @@ async function handleStaffStatusChange(
             fullName: String(formData.get("fullName") ?? "").trim(),
             phone: String(formData.get("phone") ?? "").trim(),
             email: String(formData.get("email") ?? "").trim(),
-            designation: String(formData.get("designation") ?? "").trim(),
+            designation: String(
+                formData.get("designation") ?? "",
+            ).trim(),
             joiningDate: String(formData.get("joiningDate") ?? ""),
             salary: String(formData.get("salary") ?? "").trim(),
-            salaryType: String(formData.get("salaryType") ?? "MONTHLY"),
+            salaryType: String(
+                formData.get("salaryType") ?? "MONTHLY",
+            ),
         };
 
         try {
@@ -166,8 +306,11 @@ async function handleStaffStatusChange(
                 temporaryPassword: result.temporaryPassword,
             });
 
+            setSuccessToast(result.staff.employeeId);
+
             setShowCreateForm(false);
             form.reset();
+            setCreateFieldErrors({});
             router.refresh();
         } catch {
             setCreateError("Unable to connect. Please try again.");
@@ -198,43 +341,126 @@ async function handleStaffStatusChange(
                 ]
                     .filter(Boolean)
                     .some((value) =>
-                        String(value)
-                            .toLowerCase()
-                            .includes(searchText),
+                        String(value).toLowerCase().includes(searchText),
                     ),
             );
         }
 
+        // Sort staff by Employee ID in ascending order
+        result.sort((a, b) =>
+            a.employeeId.localeCompare(b.employeeId, undefined, {
+                numeric: true,
+                sensitivity: "base",
+            }),
+        );
+
         return result;
     }, [staff, search, activeTab]);
 
+    const totalPages = Math.max(
+        1,
+        Math.ceil(filteredStaff.length / STAFF_PER_PAGE),
+    );
+
+    const safePage = Math.min(currentPage, totalPages);
+
+    const paginatedStaff = filteredStaff.slice(
+        (safePage - 1) * STAFF_PER_PAGE,
+        safePage * STAFF_PER_PAGE,
+    );
+
     const tabs = ["All", "Active", "Inactive"] as const;
+
+    function handleSearchChange(value: string) {
+        setSearch(value);
+        setCurrentPage(1);
+        setExpandedStaffId(null);
+        setEditingStaffId(null);
+    }
+
+    function handleTabChange(tab: (typeof tabs)[number]) {
+        setActiveTab(tab);
+        setCurrentPage(1);
+        setExpandedStaffId(null);
+        setEditingStaffId(null);
+    }
+
+    function toggleStaffDetails(staffId: string) {
+        setExpandedStaffId((current) =>
+            current === staffId ? null : staffId,
+        );
+
+        setEditingStaffId(null);
+        setUpdateError("");
+    }
+
+    function openStaffEdit(staffId: string) {
+        setExpandedStaffId(staffId);
+        setEditingStaffId(staffId);
+        setUpdateError("");
+    }
 
     return (
         <>
-           <div className="sticky top-16 z-30 -mx-4 mb-6 flex flex-col gap-3 bg-zinc-950/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:flex-row sm:px-6 lg:top-0 lg:-mx-8 lg:px-8">
-    <input
-        type="text"
-        placeholder="Search staff..."
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        className="w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 outline-none focus:border-white md:max-w-md"
-    />
+            {/* Success Toast */}
+            {successToast && (
+                <div
+                    role="status"
+                    className="fixed right-4 top-20 z-[100] w-[calc(100%-2rem)] max-w-sm rounded-xl border border-emerald-700 bg-zinc-900 p-4 shadow-2xl"
+                >
+                    <div className="flex items-start gap-3">
+                        <span className="text-xl text-emerald-400">✓</span>
 
-    <button
-        type="button"
-        onClick={() => {
-            setShowCreateForm((current) => !current);
-            setCreateError("");
-        }}
-        className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-zinc-200"
-    >
-        {showCreateForm ? "Close Form" : "+ Add Staff"}
-    </button>
-</div>
+                        <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-white">
+                                Staff successfully created
+                            </p>
+                            <p className="mt-1 text-sm text-zinc-300">
+                                Staff ID:{" "}
+                                <span className="font-mono text-emerald-300">
+                                    {successToast}
+                                </span>
+                            </p>
+                        </div>
 
-<StaffPayrollAmounts />
+                        <button
+                            type="button"
+                            onClick={() => setSuccessToast(null)}
+                            aria-label="Close notification"
+                            className="text-zinc-400 hover:text-white"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                </div>
+            )}
 
+            {/* Search and Add Staff */}
+            <div className="sticky top-16 z-30 -mx-4 mb-6 flex flex-col gap-3 bg-zinc-950/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:flex-row sm:px-6 lg:top-0 lg:-mx-8 lg:px-8">
+                <input
+                    type="text"
+                    placeholder="Search staff..."
+                    value={search}
+                    onChange={(event) =>
+                        handleSearchChange(event.target.value)
+                    }
+                    className="w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-white outline-none placeholder:text-zinc-500 focus:border-emerald-500 md:max-w-md"
+                />
+
+                <button
+                    type="button"
+                    onClick={() => {
+                        setShowCreateForm((current) => !current);
+                        setCreateError("");
+                        setCreateFieldErrors({});
+                    }}
+                    className="rounded-xl border border-emerald-500/30 bg-emerald-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
+                >
+                    {showCreateForm ? "Close Form" : "+ Add Staff"}
+                </button>
+            </div>
+
+            {/* Created Credentials */}
             {createdCredentials && (
                 <div className="mb-6 rounded-2xl border border-emerald-800 bg-emerald-950/30 p-5">
                     <h2 className="font-semibold text-emerald-300">
@@ -272,9 +498,11 @@ async function handleStaffStatusChange(
                 </div>
             )}
 
+            {/* Create Staff Form */}
             {showCreateForm && (
                 <form
                     onSubmit={handleCreateStaff}
+                    noValidate
                     className="mb-8 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5"
                 >
                     <h2 className="mb-5 text-lg font-semibold text-white">
@@ -285,62 +513,110 @@ async function handleStaffStatusChange(
                         <label className="text-sm text-zinc-300">
                             Full name *
                             <input
+                                ref={fullNameRef}
                                 name="fullName"
                                 required
                                 maxLength={100}
-                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
+                                onChange={() =>
+                                    clearCreateFieldError("fullName")
+                                }
+                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
                             />
+                            {createFieldErrors.fullName && (
+                                <p className="mt-1 text-xs text-red-400">
+                                    {createFieldErrors.fullName}
+                                </p>
+                            )}
                         </label>
 
                         <label className="text-sm text-zinc-300">
                             Phone *
                             <input
+                                ref={phoneRef}
                                 name="phone"
                                 type="tel"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
                                 required
                                 maxLength={30}
-                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
+                                onInput={allowDigitsOnly}
+                                onChange={() =>
+                                    clearCreateFieldError("phone")
+                                }
+                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
                             />
+                            {createFieldErrors.phone && (
+                                <p className="mt-1 text-xs text-red-400">
+                                    {createFieldErrors.phone}
+                                </p>
+                            )}
                         </label>
 
                         <label className="text-sm text-zinc-300">
                             Email
                             <input
+                                ref={emailRef}
                                 name="email"
                                 type="email"
                                 maxLength={254}
-                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
+                                onChange={() =>
+                                    clearCreateFieldError("email")
+                                }
+                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
                             />
+                            {createFieldErrors.email && (
+                                <p className="mt-1 text-xs text-red-400">
+                                    {createFieldErrors.email}
+                                </p>
+                            )}
                         </label>
 
                         <label className="text-sm text-zinc-300">
                             Designation *
                             <input
+                                ref={designationRef}
                                 name="designation"
                                 required
                                 maxLength={100}
-                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
+                                onChange={() =>
+                                    clearCreateFieldError("designation")
+                                }
+                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
                             />
+                            {createFieldErrors.designation && (
+                                <p className="mt-1 text-xs text-red-400">
+                                    {createFieldErrors.designation}
+                                </p>
+                            )}
                         </label>
 
                         <label className="text-sm text-zinc-300">
                             Joining date *
                             <input
+                                ref={joiningDateRef}
                                 name="joiningDate"
                                 type="date"
                                 required
-                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
+                                onChange={() =>
+                                    clearCreateFieldError("joiningDate")
+                                }
+                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none [color-scheme:dark] focus:border-emerald-500"
                             />
+                            {createFieldErrors.joiningDate && (
+                                <p className="mt-1 text-xs text-red-400">
+                                    {createFieldErrors.joiningDate}
+                                </p>
+                            )}
                         </label>
 
                         <label className="text-sm text-zinc-300">
                             Salary
                             <input
                                 name="salary"
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
+                                type="text"
+                                inputMode="decimal"
+                                onInput={allowSalaryNumbers}
+                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
                             />
                         </label>
 
@@ -349,7 +625,7 @@ async function handleStaffStatusChange(
                             <select
                                 name="salaryType"
                                 defaultValue="MONTHLY"
-                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
+                                className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
                             >
                                 <option value="MONTHLY">Monthly</option>
                                 <option value="DAILY">Daily</option>
@@ -366,23 +642,24 @@ async function handleStaffStatusChange(
                     <button
                         type="submit"
                         disabled={isCreating}
-                        className="mt-5 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="mt-5 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {isCreating ? "Creating..." : "Create Staff"}
                     </button>
                 </form>
             )}
 
+            {/* Staff Filters */}
             <div className="mb-6 flex gap-3 overflow-x-auto pb-2">
                 {tabs.map((tab) => (
                     <button
                         key={tab}
                         type="button"
-                        onClick={() => setActiveTab(tab)}
+                        onClick={() => handleTabChange(tab)}
                         className={`whitespace-nowrap rounded-full px-5 py-2 text-sm font-medium transition ${
                             activeTab === tab
-                                ? "bg-white text-black"
-                                : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                                ? "bg-emerald-500 text-zinc-950"
+                                : "border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
                         }`}
                     >
                         {tab}
@@ -390,226 +667,404 @@ async function handleStaffStatusChange(
                 ))}
             </div>
 
-            <div className="mb-4 text-sm text-zinc-400">
-                {filteredStaff.length} Staff Found
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-400">
+                <span>{filteredStaff.length} Staff Found</span>
+
+                {filteredStaff.length > 0 && (
+                    <span>
+                        Showing {(safePage - 1) * STAFF_PER_PAGE + 1}–
+                        {Math.min(
+                            safePage * STAFF_PER_PAGE,
+                            filteredStaff.length,
+                        )}
+                    </span>
+                )}
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {filteredStaff.map((member) => (
-                    <div
-                        key={member.id}
-                        className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5"
-                    >
-                        <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                                <h2 className="truncate text-lg font-semibold text-white">
-                                    {member.fullName}
-                                </h2>
-                                <p className="mt-1 text-sm text-zinc-400">
-                                    {member.designation}
-                                </p>
-                            </div>
+            {/* Staff Cards - One Below Another */}
+            {paginatedStaff.length > 0 ? (
+                <div className="grid grid-cols-1 gap-4">
+                    {paginatedStaff.map((member) => {
+                        const isExpanded = expandedStaffId === member.id;
+                        const isEditing = editingStaffId === member.id;
 
-                            <span
-                                className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-                                    member.isActive
-                                        ? "bg-emerald-500/10 text-emerald-400"
-                                        : "bg-zinc-800 text-zinc-400"
-                                }`}
+                        return (
+                            <div
+                                key={member.id}
+                                className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60"
                             >
-                                {member.isActive ? "Active" : "Inactive"}
-                            </span>
-                        </div>
+                                {/* Compact Staff Details */}
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        toggleStaffDetails(member.id)
+                                    }
+                                    aria-expanded={isExpanded}
+                                    className="flex w-full items-center justify-between gap-3 p-5 text-left transition hover:bg-zinc-800/50"
+                                >
+                                    <div className="min-w-0">
+                                        <h2 className="truncate text-lg font-semibold text-white">
+                                            {member.fullName}
+                                        </h2>
 
-                        <div className="mt-5 space-y-2 border-t border-zinc-800 pt-4 text-sm">
-                            <p className="text-zinc-400">
-                                Employee ID:{" "}
-                                <span className="text-zinc-200">
-                                    {member.employeeId}
-                                </span>
-                            </p>
+                                        <p className="mt-1 text-sm text-zinc-400">
+                                            {member.designation}
+                                        </p>
 
-                            <p className="text-zinc-400">
-                                Phone:{" "}
-                                <span className="text-zinc-200">
-                                    {member.phone}
-                                </span>
-                            </p>
+                                        <p className="mt-2 font-mono text-xs text-zinc-500">
+                                            {member.employeeId}
+                                        </p>
+                                    </div>
 
-                            {member.email && (
-                                <p className="break-all text-zinc-400">
-                                    Email:{" "}
-                                    <span className="text-zinc-200">
-                                        {member.email}
+                                    <span
+                                        className={`shrink-0 text-lg text-zinc-400 transition-transform ${
+                                            isExpanded ? "rotate-180" : ""
+                                        }`}
+                                    >
+                                        ▾
                                     </span>
-                                </p>
-                            )}
+                                </button>
 
-                            <p className="text-zinc-400">
-                                Joined:{" "}
-                                <span className="text-zinc-200">
-                                    {new Date(
-                                        member.joiningDate,
-                                    ).toLocaleDateString("en-IN")}
-                                </span>
-                            </p>
-
-
-
-                                                    {editingStaffId === member.id ? (
-                            <form
-                                onSubmit={(event) =>
-                                    handleEditStaff(event, member.id)
-                                }
-                                className="mt-5 space-y-4 border-t border-zinc-800 pt-4"
-                            >
-                                <label className="block text-sm text-zinc-300">
-                                    Full name *
-                                    <input
-                                        name="fullName"
-                                        required
-                                        maxLength={100}
-                                        defaultValue={member.fullName}
-                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
-                                    />
-                                </label>
-
-                                <label className="block text-sm text-zinc-300">
-                                    Phone *
-                                    <input
-                                        name="phone"
-                                        type="tel"
-                                        required
-                                        maxLength={30}
-                                        defaultValue={member.phone}
-                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
-                                    />
-                                </label>
-
-                                <label className="block text-sm text-zinc-300">
-                                    Email
-                                    <input
-                                        name="email"
-                                        type="email"
-                                        maxLength={254}
-                                        defaultValue={member.email ?? ""}
-                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
-                                    />
-                                </label>
-
-                                <label className="block text-sm text-zinc-300">
-                                    Designation *
-                                    <input
-                                        name="designation"
-                                        required
-                                        maxLength={100}
-                                        defaultValue={member.designation}
-                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
-                                    />
-                                </label>
-
-                                <label className="block text-sm text-zinc-300">
-                                    Joining date *
-                                    <input
-                                        name="joiningDate"
-                                        type="date"
-                                        required
-                                        defaultValue={member.joiningDate.slice(0, 10)}
-                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
-                                    />
-                                </label>
-
-                                <label className="block text-sm text-zinc-300">
-                                    Salary
-                                    <input
-                                        name="salary"
-                                        type="number"
-                                        min="0"
-                                        step="0.01"
-                                        defaultValue={member.salary ?? ""}
-                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
-                                    />
-                                </label>
-
-                                <label className="block text-sm text-zinc-300">
-                                    Salary type
-                                    <select
-                                        name="salaryType"
-                                        defaultValue={member.salaryType}
-                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-white"
-                                    >
-                                        <option value="MONTHLY">Monthly</option>
-                                        <option value="DAILY">Daily</option>
-                                    </select>
-                                </label>
-
-                                {updateError && (
-                                    <p className="text-sm text-red-400">
-                                        {updateError}
-                                    </p>
-                                )}
-
-                                <div className="flex flex-wrap gap-2">
+                                {/* Outer Layer Actions - Always Visible */}
+                                <div className="flex flex-wrap gap-2 border-t border-zinc-800 px-5 py-3">
                                     <button
-                                        type="submit"
+                                        type="button"
                                         disabled={isUpdating}
-                                        className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
+                                        onClick={() =>
+                                            openStaffEdit(member.id)
+                                        }
+                                        className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 transition hover:bg-zinc-800 disabled:opacity-50"
                                     >
-                                        {isUpdating ? "Saving..." : "Save changes"}
+                                        Edit
                                     </button>
 
                                     <button
                                         type="button"
                                         disabled={isUpdating}
-                                        onClick={() => {
-                                            setEditingStaffId(null);
-                                            setUpdateError("");
-                                        }}
-                                        className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 disabled:opacity-50"
+                                        onClick={() =>
+                                            handleStaffStatusChange(
+                                                member.id,
+                                                !member.isActive,
+                                            )
+                                        }
+                                        className={`rounded-lg border px-4 py-2 text-sm transition disabled:opacity-50 ${
+                                            member.isActive
+                                                ? "border-red-900/70 text-red-300 hover:bg-red-950/40"
+                                                : "border-emerald-900/70 text-emerald-300 hover:bg-emerald-950/40"
+                                        }`}
                                     >
-                                        Cancel
+                                        {member.isActive
+                                            ? "Deactivate"
+                                            : "Activate"}
                                     </button>
                                 </div>
-                            </form>
-                        ) : (
-                            <div className="mt-5 flex flex-wrap gap-2 border-t border-zinc-800 pt-4">
-                                <button
-                                    type="button"
-                                    disabled={isUpdating}
-                                    onClick={() => {
-                                        setEditingStaffId(member.id);
-                                        setUpdateError("");
-                                    }}
-                                    className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
-                                >
-                                    Edit
-                                </button>
 
-                                <button
-                                    type="button"
-                                    disabled={isUpdating}
-                                    onClick={() =>
-                                        handleStaffStatusChange(
-                                            member.id,
-                                            !member.isActive,
-                                        )
-                                    }
-                                    className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
-                                >
-                                    {member.isActive ? "Deactivate" : "Activate"}
-                                </button>
+                                {/* Expanded Staff Details */}
+                                {isExpanded && (
+                                    <div className="border-t border-zinc-800 px-5 pb-5 pt-4">
+                                        {!isEditing && (
+                                            <div className="space-y-3 text-sm">
+                                                <p className="flex flex-wrap justify-between gap-2">
+                                                    <span className="text-zinc-500">
+                                                        Status
+                                                    </span>
+
+                                                    <span
+                                                        className={
+                                                            member.isActive
+                                                                ? "font-medium text-emerald-400"
+                                                                : "font-medium text-zinc-400"
+                                                        }
+                                                    >
+                                                        {member.isActive
+                                                            ? "Active"
+                                                            : "Inactive"}
+                                                    </span>
+                                                </p>
+
+                                                <p className="flex flex-wrap justify-between gap-2">
+                                                    <span className="text-zinc-500">
+                                                        Phone
+                                                    </span>
+
+                                                    <span className="text-zinc-200">
+                                                        {member.phone}
+                                                    </span>
+                                                </p>
+
+                                                <p className="flex flex-wrap justify-between gap-2">
+                                                    <span className="text-zinc-500">
+                                                        Email
+                                                    </span>
+
+                                                    <span className="break-all text-right text-zinc-200">
+                                                        {member.email || "—"}
+                                                    </span>
+                                                </p>
+
+                                                <p className="flex flex-wrap justify-between gap-2">
+                                                    <span className="text-zinc-500">
+                                                        Joining Date
+                                                    </span>
+
+                                                    <span className="text-zinc-200">
+                                                        {new Date(
+                                                            member.joiningDate,
+                                                        ).toLocaleDateString(
+                                                            "en-IN",
+                                                        )}
+                                                    </span>
+                                                </p>
+
+                                                <p className="flex flex-wrap justify-between gap-2">
+                                                    <span className="text-zinc-500">
+                                                        Password Status
+                                                    </span>
+
+                                                    <span
+                                                        className={
+                                                            member.mustChangePassword
+                                                                ? "font-medium text-amber-400"
+                                                                : "font-medium text-emerald-400"
+                                                        }
+                                                    >
+                                                        {member.mustChangePassword
+                                                            ? "Not Changed"
+                                                            : "Password Changed"}
+                                                    </span>
+                                                </p>
+
+                                                <div className="border-t border-zinc-800 pt-3">
+                                                    <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+                                                        Salary Details
+                                                    </p>
+
+                                                    <div className="mt-3 space-y-3">
+                                                        <p className="flex flex-wrap justify-between gap-2">
+                                                            <span className="text-zinc-500">
+                                                                Salary Type
+                                                            </span>
+
+                                                            <span className="text-zinc-200">
+                                                                {member.salaryType ===
+                                                                "MONTHLY"
+                                                                    ? "Monthly"
+                                                                    : "Daily"}
+                                                            </span>
+                                                        </p>
+
+                                                        <p className="flex flex-wrap justify-between gap-2">
+                                                            <span className="text-zinc-500">
+                                                                Original Salary
+                                                            </span>
+
+                                                            <span className="font-semibold text-white">
+                                                                {formatSalary(
+                                                                    member.salary,
+                                                                )}
+                                                            </span>
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Edit Staff Form */}
+                                        {isEditing && (
+                                            <form
+                                                onSubmit={(event) =>
+                                                    handleEditStaff(
+                                                        event,
+                                                        member.id,
+                                                    )
+                                                }
+                                                className="space-y-4"
+                                            >
+                                                <h3 className="text-base font-semibold text-white">
+                                                    Edit Staff Details
+                                                </h3>
+
+                                                <label className="block text-sm text-zinc-300">
+                                                    Full name *
+                                                    <input
+                                                        name="fullName"
+                                                        required
+                                                        maxLength={100}
+                                                        defaultValue={
+                                                            member.fullName
+                                                        }
+                                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
+                                                    />
+                                                </label>
+
+                                                <label className="block text-sm text-zinc-300">
+                                                    Phone *
+                                                    <input
+                                                        name="phone"
+                                                        type="tel"
+                                                        inputMode="numeric"
+                                                        pattern="[0-9]*"
+                                                        required
+                                                        maxLength={30}
+                                                        defaultValue={
+                                                            member.phone
+                                                        }
+                                                        onInput={allowDigitsOnly}
+                                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
+                                                    />
+                                                </label>
+
+                                                <label className="block text-sm text-zinc-300">
+                                                    Email
+                                                    <input
+                                                        name="email"
+                                                        type="email"
+                                                        maxLength={254}
+                                                        defaultValue={
+                                                            member.email ?? ""
+                                                        }
+                                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
+                                                    />
+                                                </label>
+
+                                                <label className="block text-sm text-zinc-300">
+                                                    Designation *
+                                                    <input
+                                                        name="designation"
+                                                        required
+                                                        maxLength={100}
+                                                        defaultValue={
+                                                            member.designation
+                                                        }
+                                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
+                                                    />
+                                                </label>
+
+                                                <label className="block text-sm text-zinc-300">
+                                                    Joining date *
+                                                    <input
+                                                        name="joiningDate"
+                                                        type="date"
+                                                        required
+                                                        defaultValue={member.joiningDate.slice(
+                                                            0,
+                                                            10,
+                                                        )}
+                                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none [color-scheme:dark] focus:border-emerald-500"
+                                                    />
+                                                </label>
+
+                                                <label className="block text-sm text-zinc-300">
+                                                    Salary
+                                                    <input
+                                                        name="salary"
+                                                        type="text"
+                                                        inputMode="decimal"
+                                                        defaultValue={
+                                                            member.salary ?? ""
+                                                        }
+                                                        onInput={allowSalaryNumbers}
+                                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
+                                                    />
+                                                </label>
+
+                                                <label className="block text-sm text-zinc-300">
+                                                    Salary type
+                                                    <select
+                                                        name="salaryType"
+                                                        defaultValue={
+                                                            member.salaryType
+                                                        }
+                                                        className="mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-white outline-none focus:border-emerald-500"
+                                                    >
+                                                        <option value="MONTHLY">
+                                                            Monthly
+                                                        </option>
+                                                        <option value="DAILY">
+                                                            Daily
+                                                        </option>
+                                                    </select>
+                                                </label>
+
+                                                {updateError && (
+                                                    <p className="text-sm text-red-400">
+                                                        {updateError}
+                                                    </p>
+                                                )}
+
+                                                <div className="flex flex-wrap gap-2">
+                                                    <button
+                                                        type="submit"
+                                                        disabled={isUpdating}
+                                                        className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:opacity-50"
+                                                    >
+                                                        {isUpdating
+                                                            ? "Saving..."
+                                                            : "Save changes"}
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        disabled={isUpdating}
+                                                        onClick={() => {
+                                                            setEditingStaffId(
+                                                                null,
+                                                            );
+                                                            setUpdateError("");
+                                                        }}
+                                                        className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 disabled:opacity-50"
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        )}
+                                    </div>
+                                )}
                             </div>
-                        )}
-
-                        
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            {filteredStaff.length === 0 && (
+                        );
+                    })}
+                </div>
+            ) : (
                 <div className="py-16 text-center text-zinc-500">
                     No staff found.
+                </div>
+            )}
+
+            {/* Staff Pagination */}
+            {filteredStaff.length > STAFF_PER_PAGE && (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs text-zinc-500">
+                        Page {safePage} of {totalPages}
+                    </p>
+
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            disabled={safePage === 1}
+                            onClick={() => {
+                                setCurrentPage(safePage - 1);
+                                setExpandedStaffId(null);
+                                setEditingStaffId(null);
+                            }}
+                            className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            Previous
+                        </button>
+
+                        <button
+                            type="button"
+                            disabled={safePage === totalPages}
+                            onClick={() => {
+                                setCurrentPage(safePage + 1);
+                                setExpandedStaffId(null);
+                                setEditingStaffId(null);
+                            }}
+                            className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            Next
+                        </button>
+                    </div>
                 </div>
             )}
         </>
