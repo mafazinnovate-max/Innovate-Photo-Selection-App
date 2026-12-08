@@ -1,3 +1,4 @@
+
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
@@ -91,11 +92,12 @@ export async function POST(request: Request) {
     if (
         !fullName ||
         !phone ||
+        !/^\d+$/.test(phone) ||
         !designation ||
         !/^\d{4}-\d{2}-\d{2}$/.test(joiningDate)
     ) {
         return NextResponse.json(
-            { error: "Please provide valid staff details." },
+            { error: "Please provide valid staff details. Phone must contain digits only." },
             { status: 400 },
         );
     }

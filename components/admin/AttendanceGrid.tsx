@@ -4,6 +4,8 @@
 import { useState } from "react";
 import AdminLeaveRequests from "@/components/admin/AdminLeaveRequests";
 import AdminAttendanceHistory from "@/components/admin/AdminAttendanceHistory";
+import StaffPayrollAmounts from "@/components/admin/StaffPayrollAmounts";
+
 
 interface AttendanceRecord {
     date: string;
@@ -107,7 +109,9 @@ export default function AttendanceGrid({
     const [savingHolidays, setSavingHolidays] = useState(false);
     const [holidayMessage, setHolidayMessage] = useState("");
 
-    const [activeTab, setActiveTab] = useState<"attendance" | "history" | "leave">("attendance");
+   const [activeTab, setActiveTab] = useState<
+    "attendance" | "history" | "leave" | "salary"
+>("attendance");
 
     const [searchTerm, setSearchTerm] = useState("");
 
@@ -545,11 +549,26 @@ function getDayInfo(member: StaffAttendance, day: number) {
                     <span>▤</span>
                     Leave Requests
                 </button>
+
+                <button
+    type="button"
+    onClick={() => setActiveTab("salary")}
+    className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition ${
+        activeTab === "salary"
+            ? "bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/10"
+            : "border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+    }`}
+>
+    <span>₹</span>
+    Salary
+</button>
             </div>
 
             {activeTab === "leave" && <AdminLeaveRequests />}
 
             {activeTab === "history" && <AdminAttendanceHistory />}
+
+            {activeTab === "salary" && <StaffPayrollAmounts />}
 
             {activeTab === "attendance" && (
                 <>
