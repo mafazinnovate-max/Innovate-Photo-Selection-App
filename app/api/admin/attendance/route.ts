@@ -6,6 +6,40 @@ import { verifyAuthToken } from "@/lib/auth";
 
 const allowedStatuses = ["PRESENT", "ABSENT", "HALF_DAY"] as const;
 
+function readCommonHolidays(value: unknown): {
+    weekdays: number[];
+    dates: string[];
+} {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+        return { weekdays: [], dates: [] };
+    }
+
+    const data = value as {
+        weekdays?: unknown;
+        dates?: unknown;
+    };
+
+    const weekdays = Array.isArray(data.weekdays)
+        ? data.weekdays.filter(
+              (day): day is number =>
+                  Number.isInteger(day) && day >= 0 && day <= 6,
+          )
+        : [];
+
+    const dates = Array.isArray(data.dates)
+        ? data.dates.filter(
+              (date): date is string =>
+                  typeof date === "string" &&
+                  /^\d{4}-\d{2}-\d{2}$/.test(date),
+          )
+        : [];
+
+    return {
+        weekdays: [...new Set(weekdays)],
+        dates: [...new Set(dates)],
+    };
+}
+
 export async function GET(request: Request) {
     const cookieStore = await cookies();
     const token = cookieStore.get("auth-token")?.value;
@@ -46,52 +80,234 @@ export async function GET(request: Request) {
         Date.UTC(year, monthNumber, 1),
     );
 
-    const staff = await prisma.staff.findMany({
-        where: {
-            studioId: session.studioId,
-        },
-        orderBy: {
-            fullName: "asc",
-        },
-        select: {
-            id: true,
-            employeeId: true,
-            fullName: true,
-            designation: true,
-            isActive: true,
-            attendanceRecords: {
-                where: {
-                    date: {
-                        gte: monthStart,
-                        lt: nextMonthStart,
+    const [staff, studio, approvedLeaves] = await Promise.all([
+        prisma.staff.findMany({
+            where: {
+                studioId: session.studioId,
+            },
+            orderBy: {
+                fullName: "asc",
+            },
+            select: {
+                id: true,
+                employeeId: true,
+                fullName: true,
+                designation: true,
+                isActive: true,
+                attendanceRecords: {
+                    where: {
+                        date: {
+                            gte: monthStart,
+                            lt: nextMonthStart,
+                        },
+                    },
+                    orderBy: {
+                        date: "asc",
+                    },
+                    select: {
+                        date: true,
+                        status: true,
+                        checkIn: true,
+                        checkOut: true,
                     },
                 },
-                orderBy: {
-                    date: "asc",
+            },
+        }),
+
+        prisma.studio.findUnique({
+            where: {
+                id: session.studioId,
+            },
+            select: {
+                commonHolidays: true,
+            },
+        }),
+
+        prisma.leaveRequest.findMany({
+            where: {
+                status: "APPROVED",
+                startDate: {
+                    lt: nextMonthStart,
                 },
-                select: {
-                    date: true,
-                    status: true,
-                    checkIn: true,
-                    checkOut: true,
+                endDate: {
+                    gte: monthStart,
+                },
+                staff: {
+                    is: {
+                        studioId: session.studioId,
+                    },
                 },
             },
-        },
-    });
+            select: {
+                staffId: true,
+                leaveType: true,
+                startDate: true,
+                endDate: true,
+            },
+        }),
+    ]);
 
-    const serializedStaff = staff.map((member) => ({
-        id: member.id,
-        employeeId: member.employeeId,
-        fullName: member.fullName,
-        designation: member.designation,
-        isActive: member.isActive,
-        attendanceRecords: member.attendanceRecords.map((record) => ({
-            date: record.date.toISOString().slice(0, 10),
-            status: record.status,
-            checkIn: record.checkIn?.toISOString() ?? null,
-            checkOut: record.checkOut?.toISOString() ?? null,
-        })),
-    }));
+    const commonHolidays = readCommonHolidays(studio?.commonHolidays);
+
+    const todayIST = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).format(new Date());
+
+    const holidayWeekdays = new Set(commonHolidays.weekdays);
+    const holidayDates = new Set(commonHolidays.dates);
+
+    const approvedLeaveMap = new Map<string, "FULL_DAY" | "HALF_DAY">();
+
+    for (const leave of approvedLeaves) {
+        const start = Math.max(
+            leave.startDate.getTime(),
+            monthStart.getTime(),
+        );
+
+        const end = Math.min(
+            leave.endDate.getTime(),
+            nextMonthStart.getTime() - 24 * 60 * 60 * 1000,
+        );
+
+        for (
+            let timestamp = start;
+            timestamp <= end;
+            timestamp += 24 * 60 * 60 * 1000
+        ) {
+            const date = new Date(timestamp).toISOString().slice(0, 10);
+
+            approvedLeaveMap.set(
+                `${leave.staffId}:${date}`,
+                leave.leaveType.endsWith("_HALF") ? "HALF_DAY" : "FULL_DAY",
+            );
+        }
+    }
+
+    const serializedStaff = staff.map((member) => {
+        const recordsByDate = new Map(
+            member.attendanceRecords.map((record) => {
+                const date = record.date.toISOString().slice(0, 10);
+
+                return [
+                    date,
+                    {
+                        date,
+                        status: record.status,
+                        checkIn: record.checkIn?.toISOString() ?? null,
+                        checkOut: record.checkOut?.toISOString() ?? null,
+                    },
+                ];
+            }),
+        );
+
+        const attendanceRecords = [];
+
+        const daysInMonth = new Date(
+            Date.UTC(year, monthNumber, 0),
+        ).getUTCDate();
+
+        for (let day = 1; day <= daysInMonth; day++) {
+            const date = `${month}-${String(day).padStart(2, "0")}`;
+const existingRecord = recordsByDate.get(date);
+
+const leaveDuration = approvedLeaveMap.get(
+    `${member.id}:${date}`,
+);
+
+// Approved leave takes priority over stored attendance.
+if (leaveDuration === "FULL_DAY") {
+    attendanceRecords.push({
+        date,
+        status: "LEAVE",
+        checkIn: null,
+        checkOut: null,
+    });
+    continue;
+}
+
+if (leaveDuration === "HALF_DAY" && !existingRecord) {
+    attendanceRecords.push({
+        date,
+        status: "HALF_DAY",
+        checkIn: null,
+        checkOut: null,
+    });
+    continue;
+}
+
+// Preserve existing attendance records.
+if (existingRecord) {
+    attendanceRecords.push(existingRecord);
+    continue;
+}
+
+            const weekday = new Date(
+    Date.UTC(year, monthNumber - 1, day),
+).getUTCDay();
+
+const isHoliday =
+    holidayWeekdays.has(weekday) || holidayDates.has(date);
+
+// Future dates should not appear in attendance history.
+if (date > todayIST) {
+    continue;
+}
+
+// Display holidays only when the date arrives or has passed.
+if (isHoliday) {
+    attendanceRecords.push({
+        date,
+        status: "HOLIDAY",
+        checkIn: null,
+        checkOut: null,
+    });
+    continue;
+}
+
+// Today should not be automatically marked absent.
+if (date >= todayIST) {
+    continue;
+}
+
+           
+             // Common holidays must not be marked absent.
+              if (isHoliday) {
+               continue;
+               }  
+
+            if (leaveDuration === "HALF_DAY") {
+                attendanceRecords.push({
+                    date,
+                    status: "HALF_DAY",
+                    checkIn: null,
+                    checkOut: null,
+                });
+                continue;
+            }
+
+            // Completed working day without attendance or approved leave.
+            attendanceRecords.push({
+                date,
+                status: "ABSENT",
+                checkIn: null,
+                checkOut: null,
+            });
+        }
+
+        return {
+            id: member.id,
+            employeeId: member.employeeId,
+            fullName: member.fullName,
+            designation: member.designation,
+            isActive: member.isActive,
+            attendanceRecords: attendanceRecords.sort((a, b) =>
+                a.date.localeCompare(b.date),
+            ),
+        };
+    });
 
     return NextResponse.json({
         month,
@@ -187,7 +403,6 @@ export async function POST(request: Request) {
         );
     }
 
-    // Get today's date in Indian Standard Time.
     const todayIST = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Kolkata",
         year: "numeric",
@@ -195,7 +410,6 @@ export async function POST(request: Request) {
         day: "2-digit",
     }).format(new Date());
 
-    // Admin cannot mark or modify future attendance.
     if (date > todayIST) {
         return NextResponse.json(
             { error: "Future attendance dates cannot be modified." },
@@ -203,7 +417,6 @@ export async function POST(request: Request) {
         );
     }
 
-    // Admin cannot modify attendance on approved leave dates.
     const approvedLeave = await prisma.leaveRequest.findFirst({
         where: {
             staffId: staff.id,

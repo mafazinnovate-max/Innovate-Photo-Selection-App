@@ -1,11 +1,10 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type AttendanceRecord = {
     date: string;
-    status: "PRESENT" | "ABSENT" | "HALF_DAY";
+    status: "PRESENT" | "ABSENT" | "HALF_DAY" | "LEAVE" | "HOLIDAY";
     checkIn: string | null;
     checkOut: string | null;
 };
@@ -24,17 +23,30 @@ type HistoryResponse = {
     staff: StaffHistory[];
 };
 
-function getCurrentISTMonth() {
+type AttendanceStatus = AttendanceRecord["status"];
+
+function getCurrentISTDate() {
     const parts = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Kolkata",
         year: "numeric",
         month: "2-digit",
+        day: "2-digit",
     }).formatToParts(new Date());
 
     const year = parts.find((part) => part.type === "year")?.value;
     const month = parts.find((part) => part.type === "month")?.value;
+    const day = parts.find((part) => part.type === "day")?.value;
 
-    return `${year}-${month}`;
+    return `${year}-${month}-${day}`;
+}
+
+function getCurrentISTMonth() {
+    return getCurrentISTDate().slice(0, 7);
+}
+
+function getDaysInMonth(monthValue: string) {
+    const [year, month] = monthValue.split("-").map(Number);
+    return new Date(year, month, 0).getDate();
 }
 
 function formatDate(value: string) {
@@ -48,6 +60,15 @@ function formatDate(value: string) {
     });
 }
 
+function formatMonth(value: string) {
+    const [year, month] = value.split("-").map(Number);
+
+    return new Date(year, month - 1, 1).toLocaleDateString("en-IN", {
+        month: "long",
+        year: "numeric",
+    });
+}
+
 function formatTime(value: string | null) {
     if (!value) return "—";
 
@@ -58,23 +79,55 @@ function formatTime(value: string | null) {
     });
 }
 
-const statusStyles = {
+const statusStyles: Record<AttendanceStatus, string> = {
     PRESENT: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
     ABSENT: "bg-red-500/15 text-red-400 border-red-500/20",
     HALF_DAY: "bg-amber-500/15 text-amber-400 border-amber-500/20",
+    LEAVE: "bg-violet-500/15 text-violet-400 border-violet-500/20",
+    HOLIDAY: "bg-sky-500/15 text-sky-400 border-sky-500/20",
 };
 
-const statusLabels = {
+const statusLabels: Record<AttendanceStatus, string> = {
     PRESENT: "Present",
     ABSENT: "Absent",
     HALF_DAY: "Half Day",
+    LEAVE: "Leave (L)",
+    HOLIDAY: "Holiday (H)",
 };
+
+const calendarInputClass =
+    "min-w-0 max-w-full w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-sm font-medium text-zinc-900 outline-none [color-scheme:light] focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20";
 
 export default function AdminAttendanceHistory() {
     const [selectedMonth, setSelectedMonth] = useState(getCurrentISTMonth);
+    const [selectedDate, setSelectedDate] = useState(getCurrentISTDate);
+    const [activeView, setActiveView] = useState<"staff" | "date">("staff");
+
     const [staff, setStaff] = useState<StaffHistory[]>([]);
+    const [expandedStaffId, setExpandedStaffId] = useState<string | null>(null);
+
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    const currentMonth = getCurrentISTMonth();
+    const currentDate = getCurrentISTDate();
+
+    // Date-wise view automatically fetches the month belonging to selected date.
+    const requestMonth =
+        activeView === "date"
+            ? selectedDate.slice(0, 7)
+            : selectedMonth;
+
+    const firstDateOfMonth = `${selectedMonth}-01`;
+
+    const lastDateOfMonth = `${selectedMonth}-${String(
+        getDaysInMonth(selectedMonth),
+    ).padStart(2, "0")}`;
+
+    const maxSelectableDate =
+        selectedMonth === currentMonth
+            ? currentDate
+            : lastDateOfMonth;
 
     useEffect(() => {
         const controller = new AbortController();
@@ -82,12 +135,24 @@ export default function AdminAttendanceHistory() {
         async function loadHistory() {
             setLoading(true);
             setError("");
+            setExpandedStaffId(null);
 
             try {
                 const response = await fetch(
-                    `/api/admin/attendance?month=${selectedMonth}`,
+                    `/api/admin/attendance?month=${requestMonth}`,
                     { signal: controller.signal },
                 );
+
+                const contentType =
+                    response.headers.get("content-type") || "";
+
+                if (!contentType.includes("application/json")) {
+                    throw new Error(
+                        response.status === 404
+                            ? "Attendance history API route not found. Please check the server."
+                            : "Server returned an invalid response. Please try again.",
+                    );
+                }
 
                 const result = await response.json();
 
@@ -98,6 +163,11 @@ export default function AdminAttendanceHistory() {
                 }
 
                 const data = result as HistoryResponse;
+
+                if (!Array.isArray(data.staff)) {
+                    throw new Error("Invalid attendance history response.");
+                }
+
                 setStaff(data.staff);
             } catch (err) {
                 if (err instanceof Error && err.name === "AbortError") {
@@ -109,6 +179,7 @@ export default function AdminAttendanceHistory() {
                         ? err.message
                         : "Could not load attendance history.",
                 );
+
                 setStaff([]);
             } finally {
                 if (!controller.signal.aborted) {
@@ -120,164 +191,550 @@ export default function AdminAttendanceHistory() {
         loadHistory();
 
         return () => controller.abort();
-    }, [selectedMonth]);
+    }, [requestMonth]);
 
-    const totalRecords = staff.reduce(
+    // Sort staff by employee ID, not by name.
+    // Numeric-aware comparison keeps 001, 002, 010 in the correct order.
+    const sortedStaff = useMemo(() => {
+        return [...staff].sort((a, b) =>
+            a.employeeId.localeCompare(b.employeeId, undefined, {
+                numeric: true,
+                sensitivity: "base",
+            }),
+        );
+    }, [staff]);
+
+    const totalRecords = sortedStaff.reduce(
         (total, member) => total + member.attendanceRecords.length,
         0,
     );
 
+    const recordsForSelectedDate = sortedStaff.flatMap((member) => {
+        const record = member.attendanceRecords.find(
+            (item) => item.date === selectedDate,
+        );
+
+        return record ? [{ member, record }] : [];
+    });
+
+    const presentStaff = recordsForSelectedDate.filter(
+        (item) => item.record.status === "PRESENT",
+    );
+
+    const absentStaff = recordsForSelectedDate.filter(
+    (item) =>
+        item.record.status === "ABSENT" ||
+        item.record.status === "LEAVE",
+);
+
+    const halfDayStaff = recordsForSelectedDate.filter(
+        (item) => item.record.status === "HALF_DAY",
+    );
+
+    const holidayStaff = recordsForSelectedDate.filter(
+    (item) => item.record.status === "HOLIDAY",
+);
+
+    function handleMonthChange(value: string) {
+        if (!value) return;
+
+        setSelectedMonth(value);
+    }
+
+    function handleDateChange(value: string) {
+        if (!value) return;
+
+        setSelectedDate(value);
+    }
+
+    function toggleStaff(staffId: string) {
+        setExpandedStaffId((current) =>
+            current === staffId ? null : staffId,
+        );
+    }
+
     return (
-        <section className="space-y-6">
-            <div className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                <div>
-                    <h2 className="text-xl font-bold text-white">
-                        Past Attendance History
-                    </h2>
-                    <p className="mt-1 text-sm text-zinc-400">
-                        View staff attendance records month-wise.
-                    </p>
-                </div>
+        <section className="w-full min-w-0 max-w-full space-y-5 sm:space-y-6">
+            {/* Page Heading */}
+            <div className="min-w-0">
+                <h2 className="text-lg font-bold text-white sm:text-xl">
+                    Past Attendance History
+                </h2>
 
-                <div className="w-full sm:w-auto">
-                    <label
-                        htmlFor="attendance-history-month"
-                        className="mb-2 block text-xs font-medium text-zinc-400"
-                    >
-                        Select Month
-                    </label>
-
-                    <input
-                        id="attendance-history-month"
-                        type="month"
-                        value={selectedMonth}
-                        max={getCurrentISTMonth()}
-                        onChange={(event) =>
-                            setSelectedMonth(event.target.value)
-                        }
-                        className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none focus:border-emerald-500 sm:w-56"
-                    />
-                </div>
+                <p className="mt-1 text-sm text-zinc-400">
+                    Review staff attendance month-wise or date-wise.
+                </p>
             </div>
 
+            {/* View Tabs */}
+            <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800 pb-4">
+                <button
+                    type="button"
+                    onClick={() => setActiveView("staff")}
+                    className={`min-h-[44px] min-w-0 flex-1 rounded-xl px-3 py-2.5 text-center text-sm font-semibold leading-tight transition sm:flex-none sm:px-5 sm:py-3 ${
+                        activeView === "staff"
+                            ? "bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/10"
+                            : "border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                    }`}
+                >
+                    Staff-wise History
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => setActiveView("date")}
+                    className={`min-h-[44px] min-w-0 flex-1 rounded-xl px-3 py-2.5 text-center text-sm font-semibold leading-tight transition sm:flex-none sm:px-5 sm:py-3 ${
+                        activeView === "date"
+                            ? "bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/10"
+                            : "border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                    }`}
+                >
+                    Date-wise Summary
+                </button>
+            </div>
+
+            {/* Staff-wise Month Selector */}
+            {activeView === "staff" && (
+                <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                    <div className="min-w-0">
+                        <h3 className="font-semibold text-white">
+                            Monthly Staff History
+                        </h3>
+
+                        <p className="mt-1 text-sm text-zinc-400">
+                            Choose a month to view each staff member's records.
+                        </p>
+                    </div>
+
+                    <div className="w-full min-w-0 sm:w-auto sm:shrink-0">
+                        <label
+                            htmlFor="attendance-history-month"
+                            className="mb-2 block text-xs font-medium text-zinc-400"
+                        >
+                            Select Month
+                        </label>
+
+                        <input
+                            id="attendance-history-month"
+                            type="month"
+                            value={selectedMonth}
+                            max={currentMonth}
+                            onChange={(event) =>
+                                handleMonthChange(event.target.value)
+                            }
+                            className={`${calendarInputClass} sm:w-56`}
+                        />
+                    </div>
+                </div>
+            )}
+
+            {/* Loading and Error */}
             {loading ? (
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 py-16 text-center text-sm text-zinc-400">
+                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 py-12 text-center text-sm text-zinc-400 sm:py-16">
                     Loading attendance history...
                 </div>
             ) : error ? (
-                <div className="rounded-2xl border border-red-500/20 bg-red-500/10 p-5 text-sm text-red-400">
+                <div className="break-words rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400 sm:p-5">
                     {error}
-                </div>
-            ) : staff.length === 0 ? (
-                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 py-16 text-center">
-                    <p className="font-medium text-zinc-300">
-                        No staff members found.
-                    </p>
                 </div>
             ) : (
                 <>
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-sm text-zinc-400">
-                            {staff.length} staff members
-                        </p>
-                        <p className="text-sm text-zinc-400">
-                            {totalRecords} attendance records
-                        </p>
-                    </div>
+                    {/* STAFF-WISE HISTORY */}
+                    {activeView === "staff" && (
+                        <div className="min-w-0 space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                                <div className="min-w-0">
+                                    <p className="text-sm font-semibold text-white">
+                                        {formatMonth(selectedMonth)}
+                                    </p>
 
-                    <div className="space-y-4">
-                        {staff.map((member) => (
-                            <div
-                                key={member.id}
-                                className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70"
-                            >
-                                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-4 py-4 sm:px-6">
-                                    <div>
-                                        <h3 className="font-semibold text-white">
-                                            {member.fullName}
-                                        </h3>
-                                        <p className="mt-1 text-xs text-zinc-500">
-                                            {member.employeeId}
-                                            {member.designation
-                                                ? ` · ${member.designation}`
-                                                : ""}
-                                        </p>
-                                    </div>
-
-                                    <div className="flex items-center gap-2">
-                                        {!member.isActive && (
-                                            <span className="rounded-lg border border-zinc-700 px-2.5 py-1 text-xs text-zinc-400">
-                                                Inactive
-                                            </span>
-                                        )}
-                                        <span className="text-xs text-zinc-400">
-                                            {member.attendanceRecords.length} records
-                                        </span>
-                                    </div>
+                                    <p className="mt-1 text-xs text-zinc-500">
+                                        {sortedStaff.length} staff members
+                                    </p>
                                 </div>
 
-                                {member.attendanceRecords.length === 0 ? (
-                                    <p className="px-4 py-6 text-center text-sm text-zinc-500">
-                                        No attendance records for this month.
-                                    </p>
-                                ) : (
-                                    <div className="overflow-x-auto">
-                                        <table className="w-full min-w-[620px] text-left text-sm">
-                                            <thead className="bg-zinc-950/50 text-xs text-zinc-500">
-                                                <tr>
-                                                    <th className="px-4 py-3 font-medium sm:px-6">
-                                                        Date
-                                                    </th>
-                                                    <th className="px-4 py-3 font-medium">
-                                                        Status
-                                                    </th>
-                                                    <th className="px-4 py-3 font-medium">
-                                                        Check In
-                                                    </th>
-                                                    <th className="px-4 py-3 font-medium">
-                                                        Check Out
-                                                    </th>
-                                                </tr>
-                                            </thead>
-
-                                            <tbody className="divide-y divide-zinc-800">
-                                                {member.attendanceRecords.map(
-                                                    (record) => (
-                                                        <tr key={record.date}>
-                                                            <td className="whitespace-nowrap px-4 py-3 text-zinc-300 sm:px-6">
-                                                                {formatDate(record.date)}
-                                                            </td>
-                                                            <td className="px-4 py-3">
-                                                                <span
-                                                                    className={`inline-flex rounded-lg border px-2.5 py-1 text-xs font-semibold ${
-                                                                        statusStyles[
-                                                                            record.status
-                                                                        ]
-                                                                    }`}
-                                                                >
-                                                                    {
-                                                                        statusLabels[
-                                                                            record.status
-                                                                        ]
-                                                                    }
-                                                                </span>
-                                                            </td>
-                                                            <td className="whitespace-nowrap px-4 py-3 text-zinc-300">
-                                                                {formatTime(record.checkIn)}
-                                                            </td>
-                                                            <td className="whitespace-nowrap px-4 py-3 text-zinc-300">
-                                                                {formatTime(record.checkOut)}
-                                                            </td>
-                                                        </tr>
-                                                    ),
-                                                )}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                )}
+                                <p className="text-sm text-zinc-400">
+                                    {totalRecords} attendance records
+                                </p>
                             </div>
-                        ))}
-                    </div>
+
+                            {sortedStaff.length === 0 ? (
+                                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 py-12 text-center sm:py-16">
+                                    <p className="font-medium text-zinc-300">
+                                        No staff members found.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="space-y-3">
+                                    {sortedStaff.map((member) => {
+                                        const isExpanded =
+                                            expandedStaffId === member.id;
+
+                                        return (
+                                            <div
+                                                key={member.id}
+                                                className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70"
+                                            >
+                                                {/* Accordion Header */}
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        toggleStaff(member.id)
+                                                    }
+                                                    aria-expanded={isExpanded}
+                                                    className="flex min-h-[56px] w-full items-start justify-between gap-3 px-4 py-4 text-left transition hover:bg-zinc-800/50 sm:items-center sm:px-6"
+                                                >
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                                            <h3 className="min-w-0 break-words font-semibold text-white">
+                                                                {member.fullName}
+                                                            </h3>
+
+                                                            {!member.isActive && (
+                                                                <span className="shrink-0 rounded-lg border border-zinc-700 px-2 py-0.5 text-[10px] text-zinc-400">
+                                                                    Inactive
+                                                                </span>
+                                                            )}
+                                                        </div>
+
+                                                        <p className="mt-1 break-words text-xs text-zinc-500">
+                                                            {member.employeeId}
+                                                            {member.designation
+                                                                ? ` · ${member.designation}`
+                                                                : ""}
+                                                        </p>
+
+                                                        {/* Mobile: record count sits under the name so it never squeezes it */}
+                                                        <p className="mt-1.5 text-xs text-zinc-400 sm:hidden">
+                                                            {member.attendanceRecords.length} records
+                                                        </p>
+                                                    </div>
+
+                                                    <div className="flex shrink-0 items-center gap-3">
+                                                        <span className="hidden whitespace-nowrap text-xs text-zinc-400 sm:inline">
+                                                            {member.attendanceRecords.length} records
+                                                        </span>
+
+                                                        <span
+                                                            className={`flex h-8 w-8 items-center justify-center text-lg text-zinc-400 transition-transform ${
+                                                                isExpanded
+                                                                    ? "rotate-180"
+                                                                    : ""
+                                                            }`}
+                                                        >
+                                                            ▾
+                                                        </span>
+                                                    </div>
+                                                </button>
+
+                                                {/* Accordion Content */}
+                                                {isExpanded && (
+                                                    <div className="border-t border-zinc-800">
+                                                        {member.attendanceRecords.length ===
+                                                        0 ? (
+                                                            <p className="px-4 py-8 text-center text-sm text-zinc-500">
+                                                                No attendance records for this month.
+                                                            </p>
+                                                        ) : (
+                                                            <>
+                                                                {/* Mobile: card layout (every field preserved) */}
+                                                                <div className="space-y-2 p-3 md:hidden">
+                                                                    {member.attendanceRecords.map(
+                                                                        (record) => (
+                                                                            <div
+                                                                                key={record.date}
+                                                                                className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3"
+                                                                            >
+                                                                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                                                                                    <p className="min-w-0 text-sm font-medium text-zinc-200">
+                                                                                        {formatDate(
+                                                                                            record.date,
+                                                                                        )}
+                                                                                    </p>
+
+                                                                                    <span
+                                                                                        className={`inline-flex shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold ${statusStyles[record.status]}`}
+                                                                                    >
+                                                                                        {
+                                                                                            statusLabels[
+                                                                                                record.status
+                                                                                            ]
+                                                                                        }
+                                                                                    </span>
+                                                                                </div>
+
+                                                                                <div className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-800 pt-3">
+                                                                                    <div className="min-w-0">
+                                                                                        <p className="text-[11px] font-medium text-zinc-500">
+                                                                                            Check In
+                                                                                        </p>
+
+                                                                                        <p className="mt-0.5 text-sm text-zinc-300">
+                                                                                            {formatTime(
+                                                                                                record.checkIn,
+                                                                                            )}
+                                                                                        </p>
+                                                                                    </div>
+
+                                                                                    <div className="min-w-0">
+                                                                                        <p className="text-[11px] font-medium text-zinc-500">
+                                                                                            Check Out
+                                                                                        </p>
+
+                                                                                        <p className="mt-0.5 text-sm text-zinc-300">
+                                                                                            {formatTime(
+                                                                                                record.checkOut,
+                                                                                            )}
+                                                                                        </p>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+                                                                        ),
+                                                                    )}
+                                                                </div>
+
+                                                                {/* Tablet / Desktop: table (scrolls inside its own container if needed) */}
+                                                                <div className="hidden max-w-full overflow-x-auto md:block">
+                                                                    <table className="w-full min-w-[620px] text-left text-sm">
+                                                                        <thead className="bg-zinc-950/50 text-xs text-zinc-500">
+                                                                            <tr>
+                                                                                <th className="px-4 py-3 font-medium sm:px-6">
+                                                                                    Date
+                                                                                </th>
+
+                                                                                <th className="px-4 py-3 font-medium">
+                                                                                    Status
+                                                                                </th>
+
+                                                                                <th className="px-4 py-3 font-medium">
+                                                                                    Check In
+                                                                                </th>
+
+                                                                                <th className="px-4 py-3 font-medium">
+                                                                                    Check Out
+                                                                                </th>
+                                                                            </tr>
+                                                                        </thead>
+
+                                                                        <tbody className="divide-y divide-zinc-800">
+                                                                            {member.attendanceRecords.map(
+                                                                                (record) => (
+                                                                                    <tr
+                                                                                        key={record.date}
+                                                                                    >
+                                                                                        <td className="whitespace-nowrap px-4 py-3 text-zinc-300 sm:px-6">
+                                                                                            {formatDate(
+                                                                                                record.date,
+                                                                                            )}
+                                                                                        </td>
+
+                                                                                        <td className="px-4 py-3">
+                                                                                            <span
+                                                                                                className={`inline-flex whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold ${statusStyles[record.status]}`}
+                                                                                            >
+                                                                                                {
+                                                                                                    statusLabels[
+                                                                                                        record.status
+                                                                                                    ]
+                                                                                                }
+                                                                                            </span>
+                                                                                        </td>
+
+                                                                                        <td className="whitespace-nowrap px-4 py-3 text-zinc-300">
+                                                                                            {formatTime(
+                                                                                                record.checkIn,
+                                                                                            )}
+                                                                                        </td>
+
+                                                                                        <td className="whitespace-nowrap px-4 py-3 text-zinc-300">
+                                                                                            {formatTime(
+                                                                                                record.checkOut,
+                                                                                            )}
+                                                                                        </td>
+                                                                                    </tr>
+                                                                                ),
+                                                                            )}
+                                                                        </tbody>
+                                                                    </table>
+                                                                </div>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* DATE-WISE SUMMARY */}
+                    {activeView === "date" && (
+                        <div className="min-w-0 space-y-5">
+                            {/* Date Picker - No separate month selector */}
+                            <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-6">
+                                <label
+                                    htmlFor="attendance-history-date"
+                                    className="mb-2 block text-xs font-medium text-zinc-400"
+                                >
+                                    Select Date
+                                </label>
+
+                                <input
+                                    id="attendance-history-date"
+                                    type="date"
+                                    value={selectedDate}
+                                    max={currentDate}
+                                    onChange={(event) =>
+                                        handleDateChange(event.target.value)
+                                    }
+                                    className={`${calendarInputClass} sm:w-64`}
+                                />
+
+                                <p className="mt-3 text-sm text-zinc-400">
+                                    {formatDate(selectedDate)}
+                                </p>
+                            </div>
+
+                            {/* Summary Counts: three compact columns on every screen size */}
+                            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                                <div className="min-w-0 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3 sm:p-5">
+                                    <p className="truncate text-xs font-medium text-emerald-400 sm:text-sm">
+                                        Present
+                                    </p>
+
+                                    <p className="mt-1 text-2xl font-bold text-emerald-400 sm:mt-2 sm:text-3xl">
+                                        {presentStaff.length}
+                                    </p>
+                                </div>
+
+                                <div className="min-w-0 rounded-2xl border border-red-500/20 bg-red-500/5 p-3 sm:p-5">
+                                    <p className="truncate text-xs font-medium text-red-400 sm:text-sm">
+                                        Absent
+                                    </p>
+
+                                    <p className="mt-1 text-2xl font-bold text-red-400 sm:mt-2 sm:text-3xl">
+                                        {absentStaff.length}
+                                    </p>
+                                </div>
+
+                                <div className="min-w-0 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-3 sm:p-5">
+                                    <p className="truncate text-xs font-medium text-amber-400 sm:text-sm">
+                                        Half Day
+                                    </p>
+
+                                    <p className="mt-1 text-2xl font-bold text-amber-400 sm:mt-2 sm:text-3xl">
+                                        {halfDayStaff.length}
+                                    </p>
+                                </div>
+                            </div>
+
+                            {recordsForSelectedDate.length === 0 ? (
+                                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 py-10 text-center sm:py-12">
+                                    <p className="font-medium text-zinc-300">
+                                        No attendance records for this date.
+                                    </p>
+
+                                    <p className="mt-2 text-xs text-zinc-500">
+                                       No attendance records or approved leaves for this date.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="space-y-4">
+                                    {(
+                                        [
+                                            {
+                                                status: "PRESENT",
+                                                title: "Present Staff",
+                                                members: presentStaff,
+                                            },
+                                            {
+                                                status: "ABSENT",
+                                                title: "Absent Staff",
+                                                members: absentStaff,
+                                            },
+                                            {
+                                                status: "HALF_DAY",
+                                                title: "Half Day Staff",
+                                                members: halfDayStaff,
+                                            },
+                                            {
+                                                status: "HOLIDAY",
+                                                title: "Holiday Staff",
+                                                members: holidayStaff,
+                                            },
+                                        ] as const
+                                    ).map((group) => (
+                                        <div
+                                            key={group.status}
+                                            className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70"
+                                        >
+                                            <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-4 py-4 sm:px-6">
+                                                <h3 className="min-w-0 font-semibold text-white">
+                                                    {group.title}
+                                                </h3>
+
+                                                <span
+                                                    className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold ${statusStyles[group.status]}`}
+                                                >
+                                                    {group.members.length}
+                                                </span>
+                                            </div>
+
+                                            {group.members.length === 0 ? (
+                                                <p className="px-4 py-5 text-sm text-zinc-500 sm:px-6">
+                                                    No staff in this category.
+                                                </p>
+                                            ) : (
+                                                <div className="divide-y divide-zinc-800">
+                                                    {group.members.map(
+                                                        ({ member, record }) => (
+                                                            <div
+                                                                key={member.id}
+                                                                className="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6"
+                                                            >
+                                                                <div className="min-w-0 sm:flex-1">
+                                                                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                                                        <p className="min-w-0 break-words font-medium text-white">
+                                                                            {member.fullName}
+                                                                        </p>
+
+                                                                        {!member.isActive && (
+                                                                            <span className="shrink-0 rounded-lg border border-zinc-700 px-2 py-0.5 text-[10px] text-zinc-400">
+                                                                                Inactive
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+
+                                                                    <p className="mt-1 break-words text-xs text-zinc-500">
+                                                                        {member.employeeId}
+                                                                        {member.designation
+                                                                            ? ` · ${member.designation}`
+                                                                            : ""}
+                                                                    </p>
+                                                                </div>
+
+                                                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-left text-xs text-zinc-400 sm:block sm:shrink-0 sm:text-right">
+                                                                    <p className="whitespace-nowrap">
+                                                                        In: {formatTime(record.checkIn)}
+                                                                    </p>
+
+                                                                    <p className="whitespace-nowrap sm:mt-1">
+                                                                        Out: {formatTime(record.checkOut)}
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                        ),
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </>
             )}
         </section>
