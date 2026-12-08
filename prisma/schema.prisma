@@ -439,7 +439,7 @@ model Staff {
   attendanceRecords AttendanceRecord[]
   leaveRequests    LeaveRequest[]
   payrollRecords   MonthlyPayroll[]
-  
+ 
 
   @@unique([studioId, employeeId])
   @@index([studioId, isActive])

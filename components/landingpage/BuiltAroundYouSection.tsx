@@ -30,7 +30,7 @@ const tiers = [
         items: [
             "3 Events",
             "3 GB Storage",
-            "2,000 Images per event",
+            "2,000 Images",
             "1 Month Plan Duration",
         ],
         cta: "Choose Basic",
@@ -46,7 +46,7 @@ const tiers = [
         items: [
             "6 Events",
             "6 GB Storage",
-            "5,000 Images per event",
+            "5,000 Images",
             "3 Months Plan Duration",
         ],
         cta: "Choose Pro",
@@ -62,7 +62,7 @@ const tiers = [
         items: [
             "20 Events",
             "20 GB Storage",
-            "2,000 Images per event",
+            "2,000 Images",
             "6 Months Plan Duration",
             "Premium Profile",
         ],

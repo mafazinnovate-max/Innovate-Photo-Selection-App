@@ -1,7 +1,20 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+
+import {
+    StatCard,
+    btnGhost,
+    btnPrimary,
+    card,
+    display,
+    field,
+    label,
+    tagBase,
+    tone,
+} from "./ui";
+
+const RECORDS_PER_PAGE = 6;
 
 type Attendance = {
     id: string;
@@ -54,6 +67,25 @@ function getCurrentISTMonth() {
     return `${year}-${month}`;
 }
 
+const LEAVE_NAMES: Record<string, string> = {
+    CL: "Casual Leave (CL)",
+    SL: "Sick Leave (SL)",
+    EL: "Earned Leave (EL)",
+    LWP: "Unpaid Leave (LWP)",
+};
+
+function leaveName(type?: string) {
+    const base = (type ?? "").replace("_HALF", "");
+
+    return LEAVE_NAMES[base] ?? base;
+}
+
+function getTodayIST() {
+    return new Date().toLocaleDateString("en-CA", {
+        timeZone: "Asia/Kolkata",
+    });
+}
+
 function formatTime(value: string | null) {
     if (!value) return "—";
 
@@ -68,9 +100,9 @@ function formatTime(value: string | null) {
 function formatDate(value: string) {
     return new Intl.DateTimeFormat("en-IN", {
         timeZone: "UTC",
+        weekday: "short",
         day: "2-digit",
         month: "short",
-        year: "numeric",
     }).format(new Date(`${value.slice(0, 10)}T00:00:00.000Z`));
 }
 
@@ -140,26 +172,52 @@ function getDailyHistory(
 }
 
 function statusLabel(status: DailyHistoryItem["status"]) {
-    if (status === "ON_LEAVE") return "On Leave";
-    if (status === "HALF_DAY") return "Half Day";
+    if (status === "ON_LEAVE") return "On leave";
+    if (status === "HALF_DAY") return "Half day";
 
     return status.charAt(0) + status.slice(1).toLowerCase();
 }
 
-function statusStyle(status: DailyHistoryItem["status"]) {
+function statusTag(status: DailyHistoryItem["status"]) {
     switch (status) {
         case "PRESENT":
-            return "bg-emerald-500/10 text-emerald-300";
-
+            return tone.g.tag;
         case "ABSENT":
-            return "bg-red-500/10 text-red-300";
-
+            return tone.r.tag;
         case "HALF_DAY":
-            return "bg-amber-500/10 text-amber-300";
-
+            return tone.y.tag;
         case "ON_LEAVE":
-            return "bg-blue-500/10 text-blue-300";
+            return tone.bl.tag;
     }
+}
+
+function calendarCell(status: DailyHistoryItem["status"] | undefined) {
+    switch (status) {
+        case "PRESENT":
+            return "bg-[rgba(95,211,160,.16)] text-[var(--sp-g)]";
+        case "ABSENT":
+            return "bg-[rgba(255,138,128,.16)] text-[var(--sp-r)]";
+        case "HALF_DAY":
+            return "bg-[rgba(255,201,60,.16)] text-[var(--sp-y)]";
+        case "ON_LEAVE":
+            return "bg-[rgba(125,180,255,.16)] text-[var(--sp-bl)]";
+        default:
+            return "bg-[var(--sp-s2)] text-[var(--sp-mu)]";
+    }
+}
+
+function useClock() {
+    const [now, setNow] = useState<Date | null>(null);
+
+    useEffect(() => {
+        setNow(new Date());
+
+        const timer = setInterval(() => setNow(new Date()), 15000);
+
+        return () => clearInterval(timer);
+    }, []);
+
+    return now;
 }
 
 export default function StaffAttendance() {
@@ -179,6 +237,9 @@ export default function StaffAttendance() {
     });
     const [historyLoading, setHistoryLoading] = useState(true);
     const [historyError, setHistoryError] = useState("");
+    const [page, setPage] = useState(1);
+
+    const now = useClock();
 
     async function loadAttendance() {
         setLoading(true);
@@ -291,8 +352,11 @@ export default function StaffAttendance() {
     }
 
     const isBlockedByAdmin =
-        attendance?.status === "ABSENT" ||
-        attendance?.status === "HALF_DAY";
+        attendance?.status === "ABSENT" || attendance?.status === "HALF_DAY";
+
+    const canCheckIn = !busy && !loading && !attendance?.checkIn;
+    const canCheckOut =
+        !busy && !loading && Boolean(attendance?.checkIn) && !attendance?.checkOut;
 
     const dailyHistory = getDailyHistory(
         historyRecords,
@@ -306,250 +370,318 @@ export default function StaffAttendance() {
             .map((item) => item.date),
     ).size;
 
-    return (
-        <>
-            <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="text-lg font-medium">Today’s Attendance</h2>
+    const totalPages = Math.max(
+        1,
+        Math.ceil(dailyHistory.length / RECORDS_PER_PAGE),
+    );
+    const currentPage = Math.min(page, totalPages);
+    const pageStart = (currentPage - 1) * RECORDS_PER_PAGE;
+    const pagedHistory = dailyHistory.slice(
+        pageStart,
+        pageStart + RECORDS_PER_PAGE,
+    );
 
-                    <button
-                        type="button"
-                        onClick={() => void loadAttendance()}
-                        disabled={loading || busy}
-                        className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-200 disabled:opacity-50"
+    const statusByDate = new Map(
+        dailyHistory.map((item) => [item.date, item.status]),
+    );
+
+    const [calYear, calMonth] = selectedMonth.split("-").map(Number);
+    const daysInMonth = new Date(Date.UTC(calYear, calMonth, 0)).getUTCDate();
+    // Monday-first calendar: Sunday (0) becomes column 6.
+    const leadingBlanks =
+        (new Date(Date.UTC(calYear, calMonth - 1, 1)).getUTCDay() + 6) % 7;
+    const today = getTodayIST();
+
+    let heroStatus = "Not checked in yet";
+    let heroStatusTone: string = "text-[var(--sp-mu)]";
+
+    if (isBlockedByAdmin) {
+        heroStatus = "Marked by admin. Contact your admin to change it.";
+        heroStatusTone = "text-[var(--sp-y)]";
+    } else if (attendance?.checkIn && attendance.checkOut) {
+        heroStatus = "Day complete";
+        heroStatusTone = "text-[var(--sp-g)]";
+    } else if (attendance?.checkIn) {
+        heroStatus = "Checked in · check-out pending";
+        heroStatusTone = "text-[var(--sp-g)]";
+    } else if (statusByDate.get(today) === "ON_LEAVE") {
+        heroStatus = "You have approved leave today";
+        heroStatusTone = "text-[var(--sp-bl)]";
+    }
+
+    const clockText = now
+        ? new Intl.DateTimeFormat("en-IN", {
+              timeZone: "Asia/Kolkata",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true,
+          }).format(now)
+        : "--:--";
+
+    const dateText = now
+        ? new Intl.DateTimeFormat("en-IN", {
+              timeZone: "Asia/Kolkata",
+              weekday: "short",
+              day: "2-digit",
+              month: "short",
+          }).format(now)
+        : "Today";
+
+    return (
+        <div className="grid grid-cols-2 gap-2.5 min-[900px]:grid-cols-4 min-[900px]:gap-3">
+            {/* Hero: clock and check in / out */}
+            <div
+                className={`${card} col-span-2 justify-between gap-5 bg-gradient-to-br from-[var(--sp-s)] to-[#23211A] min-[900px]:col-span-4 min-[900px]:flex-row min-[900px]:items-center min-[900px]:p-7`}
+            >
+                <div>
+                    <div className={label}>Today · {dateText}</div>
+                    <div
+                        className={`${display} mt-1.5 text-4xl font-bold min-[900px]:text-5xl`}
                     >
-                        Refresh
-                    </button>
+                        {clockText}
+                    </div>
+                    <div className={`mt-2 text-sm ${heroStatusTone}`}>
+                        {loading ? "Loading attendance…" : heroStatus}
+                    </div>
+                    {attendance?.checkIn && (
+                        <div className={`${label} mt-1`}>
+                            In {formatTime(attendance.checkIn)} · Out{" "}
+                            {formatTime(attendance.checkOut)}
+                        </div>
+                    )}
+                    {error && (
+                        <p role="alert" className="mt-2 text-sm text-[var(--sp-r)]">
+                            {error}
+                        </p>
+                    )}
                 </div>
 
-                {loading ? (
-                    <p className="mt-4 text-sm text-slate-400">
-                        Loading attendance…
-                    </p>
-                ) : (
-                    <>
-                        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                            <div className="rounded-lg bg-slate-800/70 p-4">
-                                <p className="text-sm text-slate-400">
-                                    Check-in
-                                </p>
-                                <p className="mt-1 text-lg font-medium">
-                                    {formatTime(attendance?.checkIn ?? null)}
-                                </p>
-                            </div>
+                {!isBlockedByAdmin && (
+                    <div className="flex gap-3">
+                        <button
+                            type="button"
+                            onClick={() => void submitAttendance("check-in")}
+                            disabled={!canCheckIn}
+                            className={`${
+                                attendance?.checkIn ? btnGhost : btnPrimary
+                            } flex-1 min-[900px]:w-44 min-[900px]:flex-none`}
+                        >
+                            {busy && !attendance?.checkIn
+                                ? "Please wait…"
+                                : attendance?.checkIn
+                                  ? "Checked in"
+                                  : "Check in"}
+                        </button>
 
-                            <div className="rounded-lg bg-slate-800/70 p-4">
-                                <p className="text-sm text-slate-400">
-                                    Check-out
-                                </p>
-                                <p className="mt-1 text-lg font-medium">
-                                    {formatTime(attendance?.checkOut ?? null)}
-                                </p>
-                            </div>
-                        </div>
-
-                        {attendance && (
-                            <p className="mt-4 text-sm text-slate-400">
-                                Attendance status:{" "}
-                                {attendance.status.replace("_", " ")}
-                            </p>
-                        )}
-
-                        {isBlockedByAdmin ? (
-                            <p className="mt-4 text-sm text-amber-300">
-                                Admin has already marked your attendance.
-                                Please contact your admin.
-                            </p>
-                        ) : (
-                            <div className="mt-5 flex flex-wrap gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        void submitAttendance("check-in")
-                                    }
-                                    disabled={
-                                        busy ||
-                                        loading ||
-                                        Boolean(attendance?.checkIn)
-                                    }
-                                    className="rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    {busy && !attendance?.checkIn
-                                        ? "Please wait…"
-                                        : attendance?.checkIn
-                                          ? "Checked in"
-                                          : "Check in"}
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        void submitAttendance("check-out")
-                                    }
-                                    disabled={
-                                        busy ||
-                                        loading ||
-                                        !attendance?.checkIn ||
-                                        Boolean(attendance?.checkOut)
-                                    }
-                                    className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    {attendance?.checkOut
-                                        ? "Checked out"
-                                        : "Check out"}
-                                </button>
-                            </div>
-                        )}
-                    </>
-                )}
-
-                {error && (
-                    <p role="alert" className="mt-4 text-sm text-red-300">
-                        {error}
-                    </p>
-                )}
-            </section>
-
-            <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <h2 className="text-lg font-medium">
-                            Monthly Attendance History
-                        </h2>
-                        <p className="mt-1 text-sm text-slate-400">
-                            {formatMonth(selectedMonth)}
-                        </p>
+                        <button
+                            type="button"
+                            onClick={() => void submitAttendance("check-out")}
+                            disabled={!canCheckOut}
+                            className={`${
+                                attendance?.checkIn && !attendance.checkOut
+                                    ? btnPrimary
+                                    : btnGhost
+                            } flex-1 min-[900px]:w-44 min-[900px]:flex-none`}
+                        >
+                            {busy && attendance?.checkIn
+                                ? "Please wait…"
+                                : attendance?.checkOut
+                                  ? "Checked out"
+                                  : "Check out"}
+                        </button>
                     </div>
+                )}
+            </div>
+
+            {/* Month totals */}
+            <StatCard tone="g" value={summary.present} className="min-h-[130px]">
+                Present
+            </StatCard>
+            <StatCard tone="r" value={summary.absent} className="min-h-[130px]">
+                Absent
+            </StatCard>
+            <StatCard tone="y" value={summary.halfDay} className="min-h-[130px]">
+                Half day
+            </StatCard>
+            <StatCard tone="bl" value={approvedLeaveDays} className="min-h-[130px]">
+                Approved leave
+            </StatCard>
+
+            {/* Calendar */}
+            <div className={`${card} col-span-2`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className={`${display} text-xl font-semibold`}>
+                        Calendar
+                    </h2>
 
                     <input
                         type="month"
+                        aria-label="Select month"
                         value={selectedMonth}
-                        onChange={(event) =>
-                            setSelectedMonth(event.target.value)
-                        }
+                        onChange={(event) => {
+                            if (!event.target.value) return;
+
+                            setSelectedMonth(event.target.value);
+                            setPage(1);
+                        }}
                         max={getCurrentISTMonth()}
-                        className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white [color-scheme:dark]"
+                        className={`${field} !h-10 !w-auto !px-3`}
                     />
                 </div>
 
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--sp-mu)]">
+                    <span className="text-[var(--sp-g)]">● Present</span>
+                    <span className="text-[var(--sp-bl)]">● Leave</span>
+                    <span className="text-[var(--sp-y)]">● Half day</span>
+                    <span className="text-[var(--sp-r)]">● Absent</span>
+                    <span className="text-[var(--sp-y)]">○ Today</span>
+                </div>
+
                 {historyLoading ? (
-                    <p className="mt-6 text-sm text-slate-400">
+                    <p className="mt-6 text-sm text-[var(--sp-mu)]">
                         Loading monthly history…
                     </p>
                 ) : historyError ? (
-                    <p role="alert" className="mt-6 text-sm text-red-300">
+                    <p role="alert" className="mt-6 text-sm text-[var(--sp-r)]">
                         {historyError}
                     </p>
                 ) : (
-                    <>
-                        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                            <div className="rounded-lg bg-slate-800/70 p-4">
-                                <p className="text-sm text-slate-400">
-                                    Present
-                                </p>
-                                <p className="mt-2 text-2xl font-semibold text-emerald-300">
-                                    {summary.present}
-                                </p>
-                            </div>
-
-                            <div className="rounded-lg bg-slate-800/70 p-4">
-                                <p className="text-sm text-slate-400">
-                                    Absent
-                                </p>
-                                <p className="mt-2 text-2xl font-semibold text-red-300">
-                                    {summary.absent}
-                                </p>
-                            </div>
-
-                            <div className="rounded-lg bg-slate-800/70 p-4">
-                                <p className="text-sm text-slate-400">
-                                    Half Day
-                                </p>
-                                <p className="mt-2 text-2xl font-semibold text-amber-300">
-                                    {summary.halfDay}
-                                </p>
-                            </div>
-
-                            <div className="rounded-lg bg-slate-800/70 p-4">
-                                <p className="text-sm text-slate-400">
-                                    Approved Leave
-                                </p>
-                                <p className="mt-2 text-2xl font-semibold text-blue-300">
-                                    {approvedLeaveDays}
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="mt-7">
-                            <h3 className="text-base font-medium">
-                                Daily Records
-                            </h3>
-
-                            {dailyHistory.length === 0 ? (
-                                <p className="mt-4 rounded-lg bg-slate-800/50 p-5 text-center text-sm text-slate-400">
-                                    No attendance or approved leave records
-                                    found for this month.
-                                </p>
-                            ) : (
-                                <div className="mt-4 space-y-3">
-                                    {dailyHistory.map((item) => (
-                                        <div
-                                            key={item.date}
-                                            className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-slate-800/60 p-4"
-                                        >
-                                            <div>
-                                                <p className="font-medium text-white">
-                                                    {formatDate(item.date)}
-                                                </p>
-
-                                              {item.status === "ON_LEAVE" ? (
-    <p className="mt-1 text-sm text-slate-400">
-        {item.leaveType?.replace("_HALF", "")}
-    </p>
-) : (
-    <p className="mt-1 text-sm text-slate-400">
-        Check-in:{" "}
-        {formatTime(item.checkIn)}
-        {" · "}
-        Check-out:{" "}
-        {formatTime(item.checkOut)}
-    </p>
-)}
-</div>
-
-<div className="flex flex-wrap items-center gap-2">
-    {item.leaveType?.endsWith("_HALF") && (
-        <span
-            className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyle("HALF_DAY")}`}
-        >
-            Half Day
-        </span>
-    )}
-
-    {item.status !== "ON_LEAVE" && (
-        <span
-            className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyle(item.status)}`}
-        >
-            {statusLabel(item.status)}
-        </span>
-    )}
-
-    {item.status === "ON_LEAVE" && (
-        <span
-            className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyle(item.status)}`}
-        >
-            {statusLabel(item.status)}
-        </span>
-    )}
-</div>
-                                        </div>
-                                    ))}
-                                </div>
+                    <div className="mt-5">
+                        <div className="grid grid-cols-7 gap-1.5 text-center text-xs text-[var(--sp-mu)]">
+                            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
+                                (weekday) => (
+                                    <div key={weekday}>{weekday}</div>
+                                ),
                             )}
                         </div>
+
+                        <div className="mt-2 grid auto-rows-[40px] grid-cols-7 gap-1.5 min-[900px]:auto-rows-[52px]">
+                            {Array.from({ length: leadingBlanks }).map((_, i) => (
+                                <div key={`blank-${i}`} />
+                            ))}
+
+                            {Array.from({ length: daysInMonth }).map((_, i) => {
+                                const day = i + 1;
+                                const iso = `${selectedMonth}-${String(day).padStart(2, "0")}`;
+                                const status = statusByDate.get(iso);
+                                const isToday = iso === today;
+                                const isFuture = iso > today;
+
+                                return (
+                                    <div
+                                        key={iso}
+                                        title={status ? statusLabel(status) : undefined}
+                                        className={`flex items-center justify-center rounded-[10px] text-sm font-medium ${calendarCell(status)} ${
+                                            isToday
+                                                ? "outline outline-2 -outline-offset-2 outline-[var(--sp-y)]"
+                                                : ""
+                                        } ${isFuture ? "opacity-40" : ""}`}
+                                    >
+                                        {day}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* Daily records */}
+            <div className={`${card} col-span-2`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className={`${display} text-xl font-semibold`}>
+                        Daily records
+                    </h2>
+
+                    {dailyHistory.length > 0 && (
+                        <span className="text-sm text-[var(--sp-mu)]">
+                            {pageStart + 1}–{pageStart + pagedHistory.length} of{" "}
+                            {dailyHistory.length}
+                        </span>
+                    )}
+                </div>
+
+                {historyLoading ? (
+                    <p className="mt-4 text-sm text-[var(--sp-mu)]">Loading…</p>
+                ) : dailyHistory.length === 0 ? (
+                    <p className="mt-4 text-sm text-[var(--sp-mu)]">
+                        No attendance or approved leave for this month yet.
+                    </p>
+                ) : (
+                    <>
+                        <div className="mt-2 flex-1">
+                            {pagedHistory.map((item) => (
+                                <div
+                                    key={item.date}
+                                    className="flex items-center justify-between gap-3 border-b border-[var(--sp-b)] py-3.5 last:border-0"
+                                >
+                                    <div>
+                                        <b className="text-base font-medium">
+                                            {formatDate(item.date)}
+                                        </b>
+                                        <small className="mt-1 block text-sm text-[var(--sp-mu)]">
+                                            {item.status === "ON_LEAVE"
+                                                ? leaveName(item.leaveType)
+                                                : `In ${formatTime(item.checkIn)} · Out ${formatTime(item.checkOut)}`}
+                                        </small>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center justify-end gap-2">
+                                        {item.leaveType?.endsWith("_HALF") && (
+                                            <span
+                                                className={`${tagBase} ${tone.y.tag} !px-3.5 !py-1.5 !text-[13px]`}
+                                            >
+                                                Half day
+                                            </span>
+                                        )}
+
+                                        <span
+                                            className={`${tagBase} ${statusTag(item.status)} !px-3.5 !py-1.5 !text-[13px]`}
+                                        >
+                                            {statusLabel(item.status)}
+                                        </span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {totalPages > 1 && (
+                            <nav
+                                aria-label="Daily records pages"
+                                className="mt-3 flex items-center justify-between gap-3 border-t border-[var(--sp-b)] pt-3"
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPage(Math.max(1, currentPage - 1))
+                                    }
+                                    disabled={currentPage === 1}
+                                    className={`${btnGhost} !h-10 !px-4`}
+                                >
+                                    Previous
+                                </button>
+
+                                <span className="text-sm text-[var(--sp-mu)]">
+                                    Page {currentPage} of {totalPages}
+                                </span>
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPage(
+                                            Math.min(totalPages, currentPage + 1),
+                                        )
+                                    }
+                                    disabled={currentPage === totalPages}
+                                    className={`${btnGhost} !h-10 !px-4`}
+                                >
+                                    Next
+                                </button>
+                            </nav>
+                        )}
                     </>
                 )}
-            </section>
-        </>
+            </div>
+        </div>
     );
 }

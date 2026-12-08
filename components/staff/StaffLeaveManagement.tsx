@@ -1,7 +1,18 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
+
+import {
+    StatCard,
+    btnGhost,
+    btnPrimary,
+    card,
+    display,
+    field,
+    label,
+    tagBase,
+    tone,
+} from "./ui";
 
 type LeaveRequest = {
     id: string;
@@ -15,6 +26,8 @@ type LeaveRequest = {
     approvedAt?: string | null;
     createdAt: string;
 };
+
+const LEAVES_PER_PAGE = 3;
 
 const LEAVE_TYPES = [
     { value: "CL", label: "Casual Leave (CL)" },
@@ -36,21 +49,33 @@ function getLeaveLabel(value: string) {
     return LEAVE_TYPES.find((item) => item.value === value)?.label ?? value;
 }
 
-function getStatusStyle(status: LeaveRequest["status"]) {
+function getStatusTag(status: LeaveRequest["status"]) {
     switch (status) {
         case "APPROVED":
-            return "bg-green-500/10 text-green-400 border-green-500/20";
+            return tone.g.tag;
         case "REJECTED":
-            return "bg-red-500/10 text-red-400 border-red-500/20";
+            return tone.r.tag;
         default:
-            return "bg-amber-500/10 text-amber-400 border-amber-500/20";
+            return tone.y.tag;
     }
+}
+
+function statusText(status: LeaveRequest["status"]) {
+    return status.charAt(0) + status.slice(1).toLowerCase();
+}
+
+function todayIST() {
+    return new Date().toLocaleDateString("en-CA", {
+        timeZone: "Asia/Kolkata",
+    });
 }
 
 export default function StaffLeaveManagement() {
     const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
     const [leaveType, setLeaveType] = useState("CL");
-    const [duration, setDuration] = useState<"FULL_DAY" | "HALF_DAY">("FULL_DAY");
+    const [duration, setDuration] = useState<"FULL_DAY" | "HALF_DAY">(
+        "FULL_DAY",
+    );
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
     const [reason, setReason] = useState("");
@@ -58,6 +83,7 @@ export default function StaffLeaveManagement() {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    const [page, setPage] = useState(1);
 
     async function loadLeaveRequests() {
         setLoading(true);
@@ -139,7 +165,8 @@ export default function StaffLeaveManagement() {
                 throw new Error(data.error || "Unable to submit leave request.");
             }
 
-            setSuccess("Leave request submitted successfully.");
+            setSuccess("Leave request submitted.");
+            setPage(1);
             setStartDate("");
             setEndDate("");
             setReason("");
@@ -157,245 +184,309 @@ export default function StaffLeaveManagement() {
         }
     }
 
+    const approvedCount = leaveRequests.filter(
+        (leave) => leave.status === "APPROVED",
+    ).length;
+    const pendingCount = leaveRequests.filter(
+        (leave) => leave.status === "PENDING",
+    ).length;
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(leaveRequests.length / LEAVES_PER_PAGE),
+    );
+    const currentPage = Math.min(page, totalPages);
+    const pageStart = (currentPage - 1) * LEAVES_PER_PAGE;
+    const pagedRequests = leaveRequests.slice(
+        pageStart,
+        pageStart + LEAVES_PER_PAGE,
+    );
+
+    const minDate = todayIST();
+
     return (
-        <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
-            <div>
-                <h2 className="text-lg font-medium">Leave Management</h2>
-                <p className="mt-1 text-sm text-slate-400">
-                    Apply for leave and track your request status.
-                </p>
-            </div>
+        <div className="grid grid-cols-2 gap-2.5 min-[900px]:grid-cols-4 min-[900px]:gap-3">
+            {/* Apply form */}
+            <div
+                className={`${card} col-span-2 min-[900px]:col-start-1 min-[900px]:row-span-2 min-[900px]:row-start-1 min-[900px]:self-start`}
+            >
+                <h2 className={`${display} text-lg font-semibold`}>
+                    Apply for leave
+                </h2>
 
-            <form onSubmit={submitLeaveRequest} className="mt-6 space-y-5">
-                <div>
-                    <label
-                        htmlFor="leaveType"
-                        className="mb-2 block text-sm text-slate-300"
-                    >
-                        Leave Type
-                    </label>
-
-                    <select
-                        id="leaveType"
-                        value={leaveType}
-                        onChange={(event) => setLeaveType(event.target.value)}
-                        disabled={busy}
-                        className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-sm text-white outline-none focus:border-slate-500"
-                    >
-                        {LEAVE_TYPES.map((item) => (
-                            <option key={item.value} value={item.value}>
-                                {item.label}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-
-                <div>
-                    <label className="mb-2 block text-sm text-slate-300">
-                        Leave Duration
-                    </label>
-
-                    <div className="grid grid-cols-2 gap-3">
-                        <button
-                            type="button"
-                            onClick={() => handleDurationChange("FULL_DAY")}
-                            disabled={busy}
-                            aria-pressed={duration === "FULL_DAY"}
-                            className={`rounded-lg border px-4 py-3 text-sm font-medium transition ${
-                                duration === "FULL_DAY"
-                                    ? "border-white bg-white text-slate-950"
-                                    : "border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-500"
-                            }`}
-                        >
-                            Full Day
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => handleDurationChange("HALF_DAY")}
-                            disabled={busy}
-                            aria-pressed={duration === "HALF_DAY"}
-                            className={`rounded-lg border px-4 py-3 text-sm font-medium transition ${
-                                duration === "HALF_DAY"
-                                    ? "border-white bg-white text-slate-950"
-                                    : "border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-500"
-                            }`}
-                        >
-                            Half Day
-                        </button>
-                    </div>
-                </div>
-
-                <div className={`grid gap-5 ${duration === "FULL_DAY" ? "sm:grid-cols-2" : ""}`}>
+                <form
+                    onSubmit={submitLeaveRequest}
+                    className="mt-4 flex flex-1 flex-col gap-3.5"
+                >
                     <div>
-                        <label
-                            htmlFor="startDate"
-                            className="mb-2 block text-sm text-slate-300"
-                        >
-                            {duration === "HALF_DAY" ? "Leave Date" : "Start Date"}
+                        <label htmlFor="leaveType" className={`${label} mb-1.5 block`}>
+                            Leave type
                         </label>
-
-                        <input
-                            id="startDate"
-                            type="date"
-                            value={startDate}
-                            onChange={(event) => handleStartDateChange(event.target.value)}
-                            min={new Date().toLocaleDateString("en-CA", {
-                                timeZone: "Asia/Kolkata",
-                            })}
-                            required
+                        <select
+                            id="leaveType"
+                            value={leaveType}
+                            onChange={(event) => setLeaveType(event.target.value)}
                             disabled={busy}
-                            className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-sm text-white outline-none focus:border-slate-500"
+                            className={field}
+                        >
+                            {LEAVE_TYPES.map((item) => (
+                                <option key={item.value} value={item.value}>
+                                    {item.label}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <span id="durationLabel" className={`${label} mb-1.5 block`}>
+                            Duration
+                        </span>
+                        <div
+                            role="group"
+                            aria-labelledby="durationLabel"
+                            className="flex rounded-[14px] border border-[var(--sp-b)] bg-[var(--sp-bg)] p-1"
+                        >
+                            {(
+                                [
+                                    ["FULL_DAY", "Full day"],
+                                    ["HALF_DAY", "Half day"],
+                                ] as const
+                            ).map(([value, text]) => (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    onClick={() => handleDurationChange(value)}
+                                    disabled={busy}
+                                    aria-pressed={duration === value}
+                                    className={`h-10 flex-1 rounded-[10px] text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sp-y)] motion-reduce:transition-none ${
+                                        duration === value
+                                            ? "bg-[var(--sp-y)] text-[var(--sp-bg)]"
+                                            : "text-[var(--sp-mu)]"
+                                    }`}
+                                >
+                                    {text}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div
+                        className={`grid gap-3 ${
+                            duration === "FULL_DAY" ? "sm:grid-cols-2" : ""
+                        }`}
+                    >
+                        <div>
+                            <label htmlFor="startDate" className={`${label} mb-1.5 block`}>
+                                {duration === "HALF_DAY" ? "Leave date" : "Start date"}
+                            </label>
+                            <input
+                                id="startDate"
+                                type="date"
+                                value={startDate}
+                                onChange={(event) =>
+                                    handleStartDateChange(event.target.value)
+                                }
+                                min={minDate}
+                                required
+                                disabled={busy}
+                                className={field}
+                            />
+                        </div>
+
+                        {duration === "FULL_DAY" && (
+                            <div>
+                                <label htmlFor="endDate" className={`${label} mb-1.5 block`}>
+                                    End date
+                                </label>
+                                <input
+                                    id="endDate"
+                                    type="date"
+                                    value={endDate}
+                                    onChange={(event) => setEndDate(event.target.value)}
+                                    min={startDate || minDate}
+                                    required
+                                    disabled={busy}
+                                    className={field}
+                                />
+                            </div>
+                        )}
+                    </div>
+
+                    <div>
+                        <label htmlFor="leaveReason" className={`${label} mb-1.5 block`}>
+                            Reason (optional)
+                        </label>
+                        <textarea
+                            id="leaveReason"
+                            value={reason}
+                            onChange={(event) => setReason(event.target.value)}
+                            maxLength={2000}
+                            rows={3}
+                            disabled={busy}
+                            placeholder="Add a short reason for your manager"
+                            className={`${field} h-[84px] resize-none py-3`}
                         />
                     </div>
 
-                    {duration === "FULL_DAY" && (
-                        <div>
-                            <label
-                                htmlFor="endDate"
-                                className="mb-2 block text-sm text-slate-300"
-                            >
-                                End Date
-                            </label>
-
-                            <input
-                                id="endDate"
-                                type="date"
-                                value={endDate}
-                                onChange={(event) => setEndDate(event.target.value)}
-                                min={startDate || new Date().toLocaleDateString("en-CA", {
-                                    timeZone: "Asia/Kolkata",
-                                })}
-                                required
-                                disabled={busy}
-                                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-sm text-white outline-none focus:border-slate-500"
-                            />
-                        </div>
-                    )}
-                </div>
-
-                <div>
-                    <label
-                        htmlFor="leaveReason"
-                        className="mb-2 block text-sm text-slate-300"
-                    >
-                        Reason (Optional)
-                    </label>
-
-                    <textarea
-                        id="leaveReason"
-                        value={reason}
-                        onChange={(event) => setReason(event.target.value)}
-                        maxLength={2000}
-                        rows={3}
-                        disabled={busy}
-                        placeholder="Enter your reason for leave..."
-                        className="w-full resize-y rounded-lg border border-slate-700 bg-slate-800 px-3 py-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-slate-500"
-                    />
-                </div>
-
-                <button
-                    type="submit"
-                    disabled={
-                        busy ||
-                        !startDate ||
-                        (duration === "FULL_DAY" && !endDate) ||
-                        (duration === "FULL_DAY" && endDate < startDate)
-                    }
-                    className="rounded-lg bg-white px-5 py-2.5 text-sm font-medium text-slate-950 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                    {busy ? "Submitting..." : "Submit Leave Request"}
-                </button>
-            </form>
-
-            {success && (
-                <p role="status" className="mt-4 text-sm text-green-400">
-                    {success}
-                </p>
-            )}
-
-            {error && (
-                <p role="alert" className="mt-4 text-sm text-red-300">
-                    {error}
-                </p>
-            )}
-
-            <div className="mt-8 border-t border-slate-800 pt-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="text-base font-medium">Leave History</h3>
-
                     <button
-                        type="button"
-                        onClick={() => void loadLeaveRequests()}
-                        disabled={loading || busy}
-                        className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-200 disabled:opacity-50"
+                        type="submit"
+                        disabled={
+                            busy ||
+                            !startDate ||
+                            (duration === "FULL_DAY" && !endDate) ||
+                            (duration === "FULL_DAY" && endDate < startDate)
+                        }
+                        className={`${btnPrimary} !h-12`}
                     >
-                        Refresh
+                        {busy ? "Submitting…" : "Submit leave request"}
                     </button>
+
+                    <div className="min-h-[18px] text-[13px]" aria-live="polite">
+                        {success && (
+                            <p role="status" className="text-[var(--sp-g)]">
+                                {success}
+                            </p>
+                        )}
+                        {error && (
+                            <p role="alert" className="text-[var(--sp-r)]">
+                                {error}
+                            </p>
+                        )}
+                    </div>
+                </form>
+            </div>
+
+            {/* History */}
+            <div className={`${card} col-span-2 min-[900px]:col-start-3 min-[900px]:row-start-2`}>
+                <div className="flex items-center justify-between gap-2">
+                    <h2 className={`${display} text-lg font-semibold`}>
+                        Leave history
+                    </h2>
+
+                    <div className="flex items-center gap-2">
+                        <span className={`${tagBase} bg-[var(--sp-s2)] text-[var(--sp-mu)]`}>
+                            {leaveRequests.length}{" "}
+                            {leaveRequests.length === 1 ? "request" : "requests"}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => void loadLeaveRequests()}
+                            disabled={loading || busy}
+                            className="rounded-full border border-[var(--sp-b)] px-3 py-1 text-xs font-medium text-[var(--sp-tx)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sp-y)] disabled:opacity-50"
+                        >
+                            Refresh
+                        </button>
+                    </div>
                 </div>
 
-                {loading ? (
-                    <p className="mt-5 text-sm text-slate-400">
-                        Loading leave history...
-                    </p>
-                ) : leaveRequests.length === 0 ? (
-                    <p className="mt-5 rounded-lg bg-slate-800/50 p-5 text-center text-sm text-slate-400">
-                        No leave requests yet.
-                    </p>
-                ) : (
-                    <div className="mt-5 space-y-3">
-                        {leaveRequests.map((leave) => (
+                <div className="mt-1 flex-1">
+                    {loading ? (
+                        <p className="mt-4 text-sm text-[var(--sp-mu)]">
+                            Loading leave history…
+                        </p>
+                    ) : leaveRequests.length === 0 ? (
+                        <p className="mt-4 text-sm text-[var(--sp-mu)]">
+                            No leave requests yet. Use the form to apply.
+                        </p>
+                    ) : (
+                        pagedRequests.map((leave) => (
                             <div
                                 key={leave.id}
-                                className="rounded-lg border border-slate-800 bg-slate-800/40 p-4"
+                                className="mt-3.5 rounded-2xl bg-[var(--sp-s2)] p-4"
                             >
-                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="flex items-center justify-between gap-2.5">
                                     <div>
-                                        <p className="font-medium text-white">
+                                        <b className="font-medium">
                                             {getLeaveLabel(leave.leaveType)}
-                                        </p>
-                                        <p className="mt-1 text-xs text-slate-400">
-                                            {leave.duration === "HALF_DAY" ? "Half Day" : "Full Day"}
-                                        </p>
+                                        </b>
+                                        <div className={`${label} mt-[3px]`}>
+                                            {leave.duration === "HALF_DAY"
+                                                ? "Half day"
+                                                : "Full day"}{" "}
+                                            · {formatDate(leave.startDate)}
+                                            {leave.duration === "FULL_DAY" &&
+                                                leave.endDate.slice(0, 10) !==
+                                                    leave.startDate.slice(0, 10) &&
+                                                ` – ${formatDate(leave.endDate)}`}
+                                        </div>
                                     </div>
 
-                                    <span
-                                        className={`rounded-full border px-3 py-1 text-xs font-medium ${getStatusStyle(leave.status)}`}
-                                    >
-                                        {leave.status}
+                                    <span className={`${tagBase} ${getStatusTag(leave.status)}`}>
+                                        {statusText(leave.status)}
                                     </span>
                                 </div>
 
-                                <p className="mt-3 text-sm text-slate-300">
-                                    {formatDate(leave.startDate)}
-                                    {leave.duration === "FULL_DAY" && ` – ${formatDate(leave.endDate)}`}
-                                </p>
-
                                 {leave.reason && (
-                                    <p className="mt-2 whitespace-pre-wrap text-sm text-slate-400">
+                                    <p className="mt-2.5 whitespace-pre-wrap text-sm text-[var(--sp-mu)]">
                                         {leave.reason}
                                     </p>
                                 )}
 
                                 {leave.adminNote && (
-                                    <div className="mt-3 rounded-lg bg-slate-900/70 p-3">
-                                        <p className="text-xs font-medium text-slate-400">
-                                            Admin Note
-                                        </p>
-                                        <p className="mt-1 whitespace-pre-wrap text-sm text-slate-300">
+                                    <div className="mt-3 rounded-[10px] bg-[var(--sp-bg)] px-3 py-2.5 text-sm">
+                                        <small className="mb-0.5 block text-[11px] text-[var(--sp-mu)]">
+                                            Admin note
+                                        </small>
+                                        <span className="whitespace-pre-wrap">
                                             {leave.adminNote}
-                                        </p>
+                                        </span>
                                     </div>
                                 )}
 
-                                <p className="mt-3 text-xs text-slate-500">
+                                <p className="mt-3 text-xs text-[var(--sp-mu)]">
                                     Applied on {formatDate(leave.createdAt)}
                                 </p>
                             </div>
-                        ))}
-                    </div>
+                        ))
+                    )}
+                </div>
+
+                {totalPages > 1 && (
+                    <nav
+                        aria-label="Leave history pages"
+                        className="mt-3 flex items-center justify-between gap-3 border-t border-[var(--sp-b)] pt-3"
+                    >
+                        <button
+                            type="button"
+                            onClick={() => setPage(Math.max(1, currentPage - 1))}
+                            disabled={currentPage === 1}
+                            className={`${btnGhost} !h-10 !px-4`}
+                        >
+                            Previous
+                        </button>
+
+                        <span className="text-sm text-[var(--sp-mu)]">
+                            Page {currentPage} of {totalPages}
+                        </span>
+
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setPage(Math.min(totalPages, currentPage + 1))
+                            }
+                            disabled={currentPage === totalPages}
+                            className={`${btnGhost} !h-10 !px-4`}
+                        >
+                            Next
+                        </button>
+                    </nav>
                 )}
             </div>
-        </section>
+
+            <StatCard
+                tone="g"
+                value={approvedCount}
+                className="order-first min-h-[120px] min-[900px]:order-none min-[900px]:col-start-3 min-[900px]:row-start-1"
+            >
+                Approved
+            </StatCard>
+            <StatCard
+                tone="y"
+                value={pendingCount}
+                className="order-first min-h-[120px] min-[900px]:order-none min-[900px]:col-start-4 min-[900px]:row-start-1"
+            >
+                Pending
+            </StatCard>
+        </div>
     );
 }

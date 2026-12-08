@@ -173,3 +173,59 @@
     transform: translateY(0) scale(1);
   }
 }
+
+/* ===== Staff portal: append to app/globals.css ===== */
+
+.staff-theme {
+    --sp-bg: #14161a;
+    --sp-s: #1b1e24;
+    --sp-s2: #22262d;
+    --sp-b: #2a2e36;
+    --sp-tx: #f4efe6;
+    --sp-mu: #9a9aa3;
+    --sp-y: #ffc93c;
+    --sp-g: #5fd3a0;
+    --sp-bl: #7db4ff;
+    --sp-r: #ff8a80;
+    color-scheme: dark;
+}
+
+/* Pointer-following border glow on bento cards (driven by StaffShell). */
+.glow-card {
+    --gx: 50%;
+    --gy: 50%;
+    --gi: 0;
+}
+
+.glow-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+        240px circle at var(--gx) var(--gy),
+        rgba(255, 201, 60, var(--gi)) 0,
+        rgba(255, 201, 60, calc(var(--gi) * 0.45)) 40%,
+        transparent 70%
+    );
+    -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+        linear-gradient(#fff 0 0) content-box exclude,
+        linear-gradient(#fff 0 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .glow-card::after {
+        display: none;
+    }
+}
+
+/* Dark page scrollbar while the staff portal is on screen. */
+html:has(.staff-theme) {
+    color-scheme: dark;
+}

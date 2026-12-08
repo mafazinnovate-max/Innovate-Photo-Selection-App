@@ -1,13 +1,20 @@
-
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { GetObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
 import { prisma } from "@/lib/prisma";
 import { verifyAuthToken } from "@/lib/auth";
 import { calculatePayroll } from "@/lib/payroll";
+import { r2, R2_BUCKET_NAME } from "@/lib/r2";
 
+import StaffShell from "@/components/staff/StaffShell";
 import StaffAttendance from "@/components/staff/StaffAttendance";
-import StaffLogout from "@/components/staff/StaffLogout";
 import StaffLeaveManagement from "@/components/staff/StaffLeaveManagement";
+import StaffSalary from "@/components/staff/StaffSalary";
+import StaffProfile from "@/components/staff/StaffProfile";
+
+const DAY_MS = 86400000;
 
 function getCurrentMonthIST() {
     const parts = new Intl.DateTimeFormat("en", {
@@ -22,12 +29,28 @@ function getCurrentMonthIST() {
     return `${year}-${month}`;
 }
 
-function formatAmount(amount: number) {
-    return new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
-        maximumFractionDigits: 2,
-    }).format(amount);
+function getGreetingIST() {
+    const hour = Number(
+        new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Asia/Kolkata",
+            hour: "2-digit",
+            hourCycle: "h23",
+        }).format(new Date()),
+    );
+
+    if (hour < 12) return "Good morning";
+    if (hour < 17) return "Good afternoon";
+
+    return "Good evening";
+}
+
+// Prisma Decimal values can't be passed to client components, so convert them.
+function toNumber(value: unknown): number | null {
+    if (value === null || value === undefined) return null;
+
+    const n = Number(value);
+
+    return Number.isFinite(n) ? n : null;
 }
 
 export default async function StaffDashboardPage() {
@@ -44,11 +67,7 @@ export default async function StaffDashboardPage() {
         redirect("/login");
     }
 
-    if (
-        session.role !== "staff" ||
-        !session.staffId ||
-        !session.studioId
-    ) {
+    if (session.role !== "staff" || !session.staffId || !session.studioId) {
         redirect("/login");
     }
 
@@ -56,13 +75,8 @@ export default async function StaffDashboardPage() {
 
     const [year, monthNumber] = month.split("-").map(Number);
 
-    const monthStart = new Date(
-        Date.UTC(year, monthNumber - 1, 1),
-    );
-
-    const nextMonthStart = new Date(
-        Date.UTC(year, monthNumber, 1),
-    );
+    const monthStart = new Date(Date.UTC(year, monthNumber - 1, 1));
+    const nextMonthStart = new Date(Date.UTC(year, monthNumber, 1));
 
     const staff = await prisma.staff.findFirst({
         where: {
@@ -127,10 +141,28 @@ export default async function StaffDashboardPage() {
         where: {
             id: session.studioId,
         },
-        select: {
-            commonHolidays: true,
-        },
     });
+
+    // The logo is stored privately in R2, so sign a temporary URL for it
+    // (same approach the client gallery pages use).
+    let studioLogoUrl: string | null = studio?.logoUrl ?? null;
+
+    const studioLogoKey = studio?.logoOptimizedKey || studio?.logoStorageKey;
+
+    if (studioLogoKey) {
+        try {
+            studioLogoUrl = await getSignedUrl(
+                r2,
+                new GetObjectCommand({
+                    Bucket: R2_BUCKET_NAME,
+                    Key: studioLogoKey,
+                }),
+                { expiresIn: 3600 },
+            );
+        } catch (error) {
+            console.error("Failed to generate studio logo URL:", error);
+        }
+    }
 
     const payroll = calculatePayroll({
         salary: staff.salary?.toString() ?? null,
@@ -142,77 +174,89 @@ export default async function StaffDashboardPage() {
         month,
     });
 
+    // Attendance counts for the salary tab.
+    const counts = {
+        present: staff.attendanceRecords.filter((r) => r.status === "PRESENT")
+            .length,
+        absent: staff.attendanceRecords.filter((r) => r.status === "ABSENT")
+            .length,
+        halfDay: staff.attendanceRecords.filter((r) => r.status === "HALF_DAY")
+            .length,
+        leaveDays: 0,
+    };
+
+    // Approved leave days in this month, excluding days that have an attendance
+    // record (same rule the attendance history uses).
+    const attendedDates = new Set(
+        staff.attendanceRecords.map((r) => r.date.toISOString().slice(0, 10)),
+    );
+    const leaveDates = new Set<string>();
+    const monthEnd = nextMonthStart.getTime() - DAY_MS;
+
+    for (const leave of staff.leaveRequests) {
+        const start = Math.max(leave.startDate.getTime(), monthStart.getTime());
+        const end = Math.min(leave.endDate.getTime(), monthEnd);
+
+        for (let t = start; t <= end; t += DAY_MS) {
+            const date = new Date(t).toISOString().slice(0, 10);
+
+            if (!attendedDates.has(date)) {
+                leaveDates.add(date);
+            }
+        }
+    }
+
+    counts.leaveDays = leaveDates.size;
+
+    const monthLabel = new Intl.DateTimeFormat("en-IN", {
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Kolkata",
+    }).format(new Date(`${month}-01T00:00:00+05:30`));
+
+    const firstName = staff.fullName.split(" ")[0];
+
     return (
-        <main className="min-h-screen bg-slate-950 px-4 py-8 text-white sm:px-8">
-            <div className="mx-auto max-w-4xl">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <p className="text-sm text-slate-400">
-                            Staff Portal
-                        </p>
-
-                        <h1 className="mt-2 text-2xl font-semibold">
-                            Welcome, {staff.fullName}
-                        </h1>
-
-                        <p className="mt-1 text-sm text-slate-400">
-                            Employee ID: {staff.employeeId}
-                        </p>
-                    </div>
-
-                    <StaffLogout />
-                </div>
-
-                <section className="mt-6 rounded-xl border border-slate-700 bg-slate-900 p-4">
-                    <h2 className="text-lg font-semibold">
-                        Salary Details
-                    </h2>
-
-                    <p className="mt-1 text-sm text-slate-400">
-                        {new Intl.DateTimeFormat("en-IN", {
-                            month: "long",
-                            year: "numeric",
-                            timeZone: "Asia/Kolkata",
-                        }).format(new Date(`${month}-01T00:00:00+05:30`))}
-                    </p>
-
-                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        <div className="rounded-lg bg-slate-800 p-4">
-                            <p className="text-sm text-slate-400">
-                                Salary Type
-                            </p>
-                            <p className="mt-2 font-semibold">
-                                {staff.salaryType === "MONTHLY"
-                                    ? "Monthly"
-                                    : "Daily"}
-                            </p>
-                        </div>
-
-                        <div className="rounded-lg bg-slate-800 p-4">
-                            <p className="text-sm text-slate-400">
-                                Original Salary
-                            </p>
-                            <p className="mt-2 font-semibold">
-                                {staff.salary !== null
-                                    ? formatAmount(Number(staff.salary))
-                                    : "—"}
-                            </p>
-                        </div>
-
-                        <div className="rounded-lg bg-slate-800 p-4">
-                            <p className="text-sm text-slate-400">
-                                Salary Amount
-                            </p>
-                            <p className="mt-2 font-semibold text-green-400">
-                                {formatAmount(payroll.finalSalary)}
-                            </p>
-                        </div>
-                    </div>
-                </section>
-
-                <StaffAttendance />
-                <StaffLeaveManagement />
-            </div>
-        </main>
+        <StaffShell
+            fullName={staff.fullName}
+            employeeId={staff.employeeId}
+            studioName={studio?.name ?? ""}
+            studioLogoUrl={studioLogoUrl}
+            logoZoom={toNumber(studio?.logoZoom)}
+            logoPositionX={toNumber(studio?.logoPositionX)}
+            logoPositionY={toNumber(studio?.logoPositionY)}
+            greeting={`${getGreetingIST()}, ${firstName}`}
+            monthLabel={monthLabel}
+            attendance={<StaffAttendance />}
+            leave={<StaffLeaveManagement />}
+            salary={
+                <StaffSalary
+                    salaryType={staff.salaryType === "MONTHLY" ? "MONTHLY" : "DAILY"}
+                    originalSalary={
+                        staff.salary !== null ? Number(staff.salary) : null
+                    }
+                    finalSalary={payroll.finalSalary}
+                    counts={counts}
+                />
+            }
+            profile={
+                <StaffProfile
+                    fullName={staff.fullName}
+                    employeeId={staff.employeeId}
+                    studioName={studio?.name ?? ""}
+                    joiningDate={
+                        staff.joiningDate
+                            ? new Intl.DateTimeFormat("en-IN", {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "numeric",
+                                  timeZone: "Asia/Kolkata",
+                              }).format(staff.joiningDate)
+                            : null
+                    }
+                    salaryType={staff.salaryType === "MONTHLY" ? "MONTHLY" : "DAILY"}
+                />
+            }
+        />
     );
 }
