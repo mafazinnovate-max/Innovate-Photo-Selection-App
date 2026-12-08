@@ -15,7 +15,7 @@ type NavbarProps = {
 
 const navLinks = [
     { label: "Home", href: "#" },
-    { label: "Features", href: "#features"},
+    { label: "Features", href: "#features" },
     { label: "Pricing", href: "#pricing" },
     { label: "FAQs", href: "#faqs" },
     { label: "Contact", href: "#contact" },
@@ -149,9 +149,8 @@ export default function Navbar({ logo }: NavbarProps) {
                 className="fixed left-0 top-0 z-50 w-full"
             >
                 <div
-                    className={`border-b border-white/10 bg-[#14161A]/95 backdrop-blur-xl transition-[padding] duration-300 ${
-                        compact ? "py-2" : "py-3"
-                    }`}
+                    className={`border-b border-white/10 bg-[#14161A]/95 backdrop-blur-xl transition-[padding] duration-300 ${compact ? "py-2" : "py-3"
+                        }`}
                 >
                     <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-6 sm:px-8 lg:px-10">
 
@@ -160,7 +159,7 @@ export default function Navbar({ logo }: NavbarProps) {
                             href="/"
                             onClick={closeMenu}
                             className="relative z-50 flex items-center"
-                            aria-label="Picknovate Home"
+                            aria-label="Picknnovate Home"
                         >
                             {logo}
                         </Link>
@@ -270,7 +269,7 @@ export default function Navbar({ logo }: NavbarProps) {
                         data-lenis-prevent
                         role="dialog"
                         aria-modal="true"
-                        aria-label="Picknovate navigation menu"
+                        aria-label="Picknnovate navigation menu"
                         initial={{
                             opacity: 0,
                             x: shouldReduceMotion ? 0 : "100%",
@@ -296,7 +295,7 @@ export default function Navbar({ logo }: NavbarProps) {
                                 <span className="h-px flex-1 bg-white/15" />
 
                                 <span className="whitespace-nowrap text-[9px] font-semibold uppercase tracking-[0.25em] text-[#FFC93C] sm:text-[10px] sm:tracking-[0.3em]">
-                                    Explore Picknovate
+                                    Explore Picknnovate
                                 </span>
 
                                 <span className="h-px flex-1 bg-white/15" />

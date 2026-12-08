@@ -39,7 +39,7 @@ const structuredData = {
             "@id": `${SITE_URL}/#organization`,
             name: "PICKNNOVATE",
             url: SITE_URL,
-            logo: `${SITE_URL}/picknovate-logo.jpeg`,
+            logo: `${SITE_URL}/picknnovate-logo.jpeg`,
         },
         {
             "@type": "WebSite",
@@ -196,7 +196,7 @@ export default async function Home() {
     const logo = superAdmin?.logoUrl ? (
         <img
             src={superAdmin.logoUrl}
-            alt="Picknovate"
+            alt="Picknnovate"
             width={64}
             height={64}
             loading="eager"
@@ -214,7 +214,7 @@ export default async function Home() {
                     __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
                 }}
             />
-            {/* <PicknovateIntro />  */}
+            {/* <PicknnovateIntro />  */}
             <LandingPageSmoothScroll />
             <CursorRibbon />
 

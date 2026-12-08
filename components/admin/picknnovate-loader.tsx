@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
-export default function PicknovateLoader() {
+export default function PicknnovateLoader() {
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -19,7 +19,7 @@ export default function PicknovateLoader() {
           setLogoUrl(data.logoUrl);
         }
       } catch (error) {
-        console.error("Failed to load Picknovate logo:", error);
+        console.error("Failed to load Picknnovate logo:", error);
       }
     };
 
@@ -32,7 +32,7 @@ export default function PicknovateLoader() {
         <div className="animate-pulse">
           <img
             src={logoUrl}
-            alt="Picknovate"
+            alt="Picknnovate"
             width={140}
             height={140}
             loading="eager"

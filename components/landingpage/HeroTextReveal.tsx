@@ -109,41 +109,41 @@ export default function HeroTextReveal() {
 
         // Clicking any line shakes all three lines together.
         const handleClick = () => {
-    if (prefersReducedMotion) return;
+            if (prefersReducedMotion) return;
 
-    const allLetters = heading.querySelectorAll<HTMLElement>(
-        ".hero-letter"
-    );
+            const allLetters = heading.querySelectorAll<HTMLElement>(
+                ".hero-letter"
+            );
 
-    gsap.killTweensOf(allLetters);
+            gsap.killTweensOf(allLetters);
 
-    const timeline = gsap.timeline();
+            const timeline = gsap.timeline();
 
-    // Spread letters outward from the center of each line.
-    timeline.to(allLetters, {
-        x: (_index: number, target: HTMLElement) => {
-            const line = target.parentElement;
-            if (!line) return 0;
+            // Spread letters outward from the center of each line.
+            timeline.to(allLetters, {
+                x: (_index: number, target: HTMLElement) => {
+                    const line = target.parentElement;
+                    if (!line) return 0;
 
-            const letters = Array.from(line.children);
-            const index = letters.indexOf(target);
-            const center = (letters.length - 1) / 2;
+                    const letters = Array.from(line.children);
+                    const index = letters.indexOf(target);
+                    const center = (letters.length - 1) / 2;
 
-            return (index - center) * 6;
-        },
-        duration: 0.22,
-        ease: "power3.out",
-    });
+                    return (index - center) * 6;
+                },
+                duration: 0.22,
+                ease: "power3.out",
+            });
 
-    // Return all letters to their original positions.
-    timeline.to(allLetters, {
-        x: 0,
-        y: 0,
-        rotation: 0,
-        duration: 0.5,
-        ease: "elastic.out(1, 0.5)",
-    });
-};
+            // Return all letters to their original positions.
+            timeline.to(allLetters, {
+                x: 0,
+                y: 0,
+                rotation: 0,
+                duration: 0.5,
+                ease: "elastic.out(1, 0.5)",
+            });
+        };
 
         interactiveLines.forEach((line) => {
             line.addEventListener("pointermove", handlePointerMove);
@@ -205,10 +205,10 @@ export default function HeroTextReveal() {
         };
 
         if (
-            document.documentElement.dataset.picknovateIntro === "playing"
+            document.documentElement.dataset.picknnovateIntro === "playing"
         ) {
             window.addEventListener(
-                "picknovate:intro-complete",
+                "picknnovate:intro-complete",
                 handleIntroComplete
             );
         } else {
@@ -223,7 +223,7 @@ export default function HeroTextReveal() {
             });
 
             window.removeEventListener(
-                "picknovate:intro-complete",
+                "picknnovate:intro-complete",
                 handleIntroComplete
             );
 

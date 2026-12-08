@@ -238,7 +238,7 @@ export default function SignupPage() {
                     setLogoUrl(data.logoUrl);
                 }
             } catch (error) {
-                console.error("Failed to load Picknovate logo:", error);
+                console.error("Failed to load Picknnovate logo:", error);
             }
         };
 

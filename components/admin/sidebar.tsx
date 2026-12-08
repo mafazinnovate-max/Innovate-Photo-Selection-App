@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUploadNavigationGuard } from "@/components/admin/upload-navigation-guard";
-import PicknovateLoader from "@/components/admin/picknovate-loader";
+import PicknnovateLoader from "@/components/admin/picknnovate-loader";
 import {
   LayoutDashboard,
   CalendarDays,
@@ -279,7 +279,7 @@ export default function Sidebar({
           role="status"
           aria-label="Loading page"
         >
-          <PicknovateLoader />
+          <PicknnovateLoader />
         </div>
       )}
 
@@ -558,7 +558,7 @@ export default function Sidebar({
 
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-cyan-300">
-                          Ready to continue with Picknovate?
+                          Ready to continue with Picknnovate?
                         </p>
 
                         <p className="mt-1 text-[10px] leading-4 text-zinc-400">
