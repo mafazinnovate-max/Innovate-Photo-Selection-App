@@ -39,21 +39,21 @@ export default function HeroContentReveal() {
 
                     if (reduceMotion) return;
 
-                  const animation = gsap.fromTo(
-                                 elements,
-                                 {
-                                     y: 25,
-                                     opacity: 0,
-                                 },
-                                 {
-                                     y: 0,
-                                     opacity: 1,
-                                     duration: 0.8,
-                                     stagger: 0.18,
-                                     ease: "power3.out",
-                                                              }
-                             );
-                    
+                    const animation = gsap.fromTo(
+                        elements,
+                        {
+                            y: 25,
+                            opacity: 0,
+                        },
+                        {
+                            y: 0,
+                            opacity: 1,
+                            duration: 0.8,
+                            stagger: 0.18,
+                            ease: "power3.out",
+                        }
+                    );
+
 
                     return () => animation.kill();
                 }
@@ -63,11 +63,11 @@ export default function HeroContentReveal() {
         };
 
         const introIsPlaying =
-            document.documentElement.dataset.picknovateIntro === "playing";
+            document.documentElement.dataset.picknnovateIntro === "playing";
 
         if (introIsPlaying) {
             window.addEventListener(
-                "picknovate:intro-complete",
+                "picknnovate:intro-complete",
                 startAnimation,
                 { once: true }
             );
@@ -77,7 +77,7 @@ export default function HeroContentReveal() {
 
         return () => {
             window.removeEventListener(
-                "picknovate:intro-complete",
+                "picknnovate:intro-complete",
                 startAnimation
             );
 

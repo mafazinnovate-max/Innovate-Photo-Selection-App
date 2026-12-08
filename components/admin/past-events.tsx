@@ -37,7 +37,7 @@ interface PastEvent {
     deletedAt: string | null;
   }[];
   galleryMode: string;
-  source: "picknovate" | "external";
+  source: "picknnovate" | "external";
 }
 
 type FilterType =
@@ -77,7 +77,7 @@ type PdfField =
   | "description"
   | "hardDisk";
 
-type SourceFilter = "all" | "picknovate" | "external";
+type SourceFilter = "all" | "picknnovate" | "external";
 
 const EVENT_CATEGORIES = [
   "Wedding",
@@ -92,17 +92,17 @@ const PDF_FIELDS: {
   key: PdfField;
   label: string;
 }[] = [
-  { key: "name", label: "Event Name" },
-  { key: "clientName", label: "Client Name" },
-  { key: "eventType", label: "Category" },
-  { key: "phoneNumber", label: "Phone" },
-  { key: "email", label: "Email" },
-  { key: "eventDate", label: "Event Date" },
-  { key: "createdAt", label: "Created Date" },
-  { key: "deletedAt", label: "Archived Date" },
-  { key: "description", label: "Description" },
-  { key: "hardDisk", label: "Hard Disk Name" },
-];
+    { key: "name", label: "Event Name" },
+    { key: "clientName", label: "Client Name" },
+    { key: "eventType", label: "Category" },
+    { key: "phoneNumber", label: "Phone" },
+    { key: "email", label: "Email" },
+    { key: "eventDate", label: "Event Date" },
+    { key: "createdAt", label: "Created Date" },
+    { key: "deletedAt", label: "Archived Date" },
+    { key: "description", label: "Description" },
+    { key: "hardDisk", label: "Hard Disk Name" },
+  ];
 
 interface ExternalEventForm {
   name: string;
@@ -767,8 +767,8 @@ export default function PastEvents({
     setSelectedFields((current) =>
       current.includes(field)
         ? current.filter(
-            (item) => item !== field
-          )
+          (item) => item !== field
+        )
         : [...current, field]
     );
   };
@@ -987,13 +987,12 @@ export default function PastEvents({
 
         return event.folders.length > 0
           ? event.folders
-              .map(
-                (folder) =>
-                  `${folder.name}: ${
-                    folder.hardDiskName || "—"
-                  }`
-              )
-              .join("\n")
+            .map(
+              (folder) =>
+                `${folder.name}: ${folder.hardDiskName || "—"
+                }`
+            )
+            .join("\n")
           : "—";
 
       default:
@@ -1068,8 +1067,8 @@ export default function PastEvents({
         pdfSourceFilter === "all"
           ? "Source: All"
           : pdfSourceFilter ===
-              "picknovate"
-            ? "Source: Picknovate"
+            "picknnovate"
+            ? "Source: Picknnovate"
             : "Source: External";
 
       const filterText =
@@ -1084,7 +1083,7 @@ export default function PastEvents({
                 : filterType === "month"
                   ? `Month: ${selectedMonth}`
                   : filterType ===
-                      "hardDisk"
+                    "hardDisk"
                     ? `Hard Disk: ${selectedHardDisk}`
                     : `Category: ${selectedCategory}`;
 
@@ -1180,7 +1179,7 @@ export default function PastEvents({
 
       if (
         currentY +
-          calculatedHeight >
+        calculatedHeight >
         pageHeight - margin
       ) {
         pdf.addPage();
@@ -1294,47 +1293,46 @@ export default function PastEvents({
       <div className="sticky top-16 z-30 -mx-4 mb-5 border-b border-zinc-800 bg-zinc-950/95 px-4 py-4 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-8 lg:px-8">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap gap-2">
-          {[
-  ["all", "All"],
-  ["picknovate", "Picknnovate"],
-  ["external", "External"],
-].map(
-  ([value, label]) => (
-    <button
-      key={value}
-      type="button"
-      onClick={() =>
-        setSourceFilter(
-          value as SourceFilter
-        )
-      }
-      className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${
-        sourceFilter === value
-          ? "border-white bg-white text-black hover:bg-zinc-200 hover:border-zinc-200"
-          : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:-translate-y-0.5 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white"
-      }`}
-    >
-      {value === "picknovate" ? (
-        <span className="inline-flex items-center gap-1.5">
-          <span className="flex h-4 w-4 items-center justify-center rounded-[5px] bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 text-[9px] font-black leading-none text-zinc-950 shadow-sm">
-            P
-          </span>
+            {[
+              ["all", "All"],
+              ["picknnovate", "Picknnovate"],
+              ["external", "External"],
+            ].map(
+              ([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() =>
+                    setSourceFilter(
+                      value as SourceFilter
+                    )
+                  }
+                  className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${sourceFilter === value
+                      ? "border-white bg-white text-black hover:bg-zinc-200 hover:border-zinc-200"
+                      : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:-translate-y-0.5 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white"
+                    }`}
+                >
+                  {value === "picknnovate" ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="flex h-4 w-4 items-center justify-center rounded-[5px] bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 text-[9px] font-black leading-none text-zinc-950 shadow-sm">
+                        P
+                      </span>
 
-          <span>
-            <span className="font-bold">
-              Pick
-            </span>
-            <span className="font-bold text-amber-500">
-              nnovate
-            </span>
-          </span>
-        </span>
-      ) : (
-        label
-      )}
-    </button>
-  )
-)}
+                      <span>
+                        <span className="font-bold">
+                          Pick
+                        </span>
+                        <span className="font-bold text-amber-500">
+                          nnovate
+                        </span>
+                      </span>
+                    </span>
+                  ) : (
+                    label
+                  )}
+                </button>
+              )
+            )}
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
@@ -1388,16 +1386,16 @@ export default function PastEvents({
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-8 text-center">
           <p className="text-sm text-zinc-500">
             {sourceFilter ===
-            "external"
+              "external"
               ? "No external events yet."
               : sourceFilter ===
-                  "picknovate"
+                "picknnovate"
                 ? "No Picknnovate past events match this filter."
                 : "No past events match this filter."}
           </p>
 
           {sourceFilter ===
-          "external" ? (
+            "external" ? (
             <button
               type="button"
               onClick={
@@ -1538,11 +1536,10 @@ export default function PastEvents({
                                   : event.id
                               );
                             }}
-                            className={`rounded-lg border p-2 transition-all duration-200 ${
-                              isMenuOpen
+                            className={`rounded-lg border p-2 transition-all duration-200 ${isMenuOpen
                                 ? "border-zinc-500 bg-zinc-800 text-white"
                                 : "border-zinc-700 text-zinc-400 hover:border-zinc-500 hover:bg-zinc-800 hover:text-white"
-                            }`}
+                              }`}
                             aria-label="External event options"
                             aria-expanded={
                               isMenuOpen
@@ -1608,11 +1605,10 @@ export default function PastEvents({
                         }
                       >
                         <ChevronDown
-                          className={`h-5 w-5 text-zinc-400 transition-transform duration-300 ${
-                            isExpanded
+                          className={`h-5 w-5 text-zinc-400 transition-transform duration-300 ${isExpanded
                               ? "rotate-180"
                               : ""
-                          }`}
+                            }`}
                         />
                       </button>
                     </div>
@@ -1769,7 +1765,7 @@ export default function PastEvents({
 
                             <div className="mt-2 space-y-2">
                               {event.folders.length ===
-                              0 ? (
+                                0 ? (
                                 <p className="text-sm font-medium text-zinc-200">
                                   No folders
                                 </p>
@@ -1899,7 +1895,7 @@ export default function PastEvents({
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   {[
                     ["all", "All"],
-                    ["picknovate", "Picknnovate"],
+                    ["picknnovate", "Picknnovate"],
                     ["external", "External"],
                   ].map(
                     ([value, label]) => (
@@ -1911,12 +1907,11 @@ export default function PastEvents({
                             value as SourceFilter
                           )
                         }
-                        className={`rounded-xl border px-3 py-3 text-sm transition-all duration-200 ${
-                          sourceFilter ===
-                          value
+                        className={`rounded-xl border px-3 py-3 text-sm transition-all duration-200 ${sourceFilter ===
+                            value
                             ? "border-white bg-white text-black hover:bg-zinc-200"
                             : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:-translate-y-0.5 hover:border-zinc-600 hover:bg-zinc-800 hover:text-white"
-                        }`}
+                          }`}
                       >
                         {label}
                       </button>
@@ -1944,12 +1939,11 @@ export default function PastEvents({
                           value as ViewFilterType
                         )
                       }
-                      className={`rounded-xl border px-3 py-3 text-sm transition ${
-                        viewFilterType ===
-                        value
+                      className={`rounded-xl border px-3 py-3 text-sm transition ${viewFilterType ===
+                          value
                           ? "border-white bg-white text-black hover:bg-zinc-200"
                           : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white"
-                      }`}
+                        }`}
                     >
                       {label}
                     </button>
@@ -1960,201 +1954,201 @@ export default function PastEvents({
               <div className="mt-5">
                 {viewFilterType ===
                   "event" && (
-                  <select
-                    value={
-                      viewSelectedEventId
-                    }
-                    onChange={(e) =>
-                      setViewSelectedEventId(
-                        e.target.value
-                      )
-                    }
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white"
-                  >
-                    <option value="">
-                      Select an event
-                    </option>
-
-                    {events
-                      .filter(
-                        (event) =>
-                          sourceFilter ===
-                            "all" ||
-                          event.source ===
-                            sourceFilter
-                      )
-                      .map(
-                        (event) => (
-                          <option
-                            key={
-                              event.id
-                            }
-                            value={
-                              event.id
-                            }
-                          >
-                            {event.name} —{" "}
-                            {
-                              event.clientName
-                            }
-                          </option>
+                    <select
+                      value={
+                        viewSelectedEventId
+                      }
+                      onChange={(e) =>
+                        setViewSelectedEventId(
+                          e.target.value
                         )
-                      )}
-                  </select>
-                )}
+                      }
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white"
+                    >
+                      <option value="">
+                        Select an event
+                      </option>
+
+                      {events
+                        .filter(
+                          (event) =>
+                            sourceFilter ===
+                            "all" ||
+                            event.source ===
+                            sourceFilter
+                        )
+                        .map(
+                          (event) => (
+                            <option
+                              key={
+                                event.id
+                              }
+                              value={
+                                event.id
+                              }
+                            >
+                              {event.name} —{" "}
+                              {
+                                event.clientName
+                              }
+                            </option>
+                          )
+                        )}
+                    </select>
+                  )}
 
                 {viewFilterType ===
                   "date" && (
-                  <input
-                    type="date"
-                    value={
-                      viewSelectedDate
-                    }
-                    onChange={(e) =>
-                      setViewSelectedDate(
-                        e.target.value
-                      )
-                    }
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
-                  />
-                )}
-
-                {viewFilterType ===
-                  "range" && (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-2 block text-xs text-zinc-500">
-                        From
-                      </label>
-
-                      <input
-                        type="date"
-                        value={
-                          viewStartDate
-                        }
-                        onChange={(e) =>
-                          setViewStartDate(
-                            e.target.value
-                          )
-                        }
-                        className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-2 block text-xs text-zinc-500">
-                        To
-                      </label>
-
-                      <input
-                        type="date"
-                        value={
-                          viewEndDate
-                        }
-                        onChange={(e) =>
-                          setViewEndDate(
-                            e.target.value
-                          )
-                        }
-                        className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {viewFilterType ===
-                  "month" && (
-                  <div>
-                    <label className="mb-2 block text-xs text-zinc-500">
-                      Event Month
-                    </label>
-
                     <input
-                      type="month"
+                      type="date"
                       value={
-                        viewSelectedMonth
+                        viewSelectedDate
                       }
                       onChange={(e) =>
-                        setViewSelectedMonth(
+                        setViewSelectedDate(
                           e.target.value
                         )
                       }
                       className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
                     />
+                  )}
 
-                    <p className="mt-2 text-xs text-zinc-500">
-                      This filters events using their Event Date.
-                    </p>
-                  </div>
-                )}
+                {viewFilterType ===
+                  "range" && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-2 block text-xs text-zinc-500">
+                          From
+                        </label>
+
+                        <input
+                          type="date"
+                          value={
+                            viewStartDate
+                          }
+                          onChange={(e) =>
+                            setViewStartDate(
+                              e.target.value
+                            )
+                          }
+                          className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-xs text-zinc-500">
+                          To
+                        </label>
+
+                        <input
+                          type="date"
+                          value={
+                            viewEndDate
+                          }
+                          onChange={(e) =>
+                            setViewEndDate(
+                              e.target.value
+                            )
+                          }
+                          className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                {viewFilterType ===
+                  "month" && (
+                    <div>
+                      <label className="mb-2 block text-xs text-zinc-500">
+                        Event Month
+                      </label>
+
+                      <input
+                        type="month"
+                        value={
+                          viewSelectedMonth
+                        }
+                        onChange={(e) =>
+                          setViewSelectedMonth(
+                            e.target.value
+                          )
+                        }
+                        className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
+                      />
+
+                      <p className="mt-2 text-xs text-zinc-500">
+                        This filters events using their Event Date.
+                      </p>
+                    </div>
+                  )}
 
                 {viewFilterType ===
                   "category" && (
-                  <select
-                    value={
-                      viewSelectedCategory
-                    }
-                    onChange={(e) =>
-                      setViewSelectedCategory(
-                        e.target.value
-                      )
-                    }
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white"
-                  >
-                    <option value="">
-                      Select a category
-                    </option>
+                    <select
+                      value={
+                        viewSelectedCategory
+                      }
+                      onChange={(e) =>
+                        setViewSelectedCategory(
+                          e.target.value
+                        )
+                      }
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white"
+                    >
+                      <option value="">
+                        Select a category
+                      </option>
 
-                    {categories.map(
-                      (category) => (
-                        <option
-                          key={
-                            category
-                          }
-                          value={
-                            category
-                          }
-                        >
-                          {category}
-                        </option>
-                      )
-                    )}
-                  </select>
-                )}
+                      {categories.map(
+                        (category) => (
+                          <option
+                            key={
+                              category
+                            }
+                            value={
+                              category
+                            }
+                          >
+                            {category}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  )}
 
                 {viewFilterType ===
                   "hardDisk" && (
-                  <select
-                    value={
-                      viewSelectedHardDisk
-                    }
-                    onChange={(e) =>
-                      setViewSelectedHardDisk(
-                        e.target.value
-                      )
-                    }
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white"
-                  >
-                    <option value="">
-                      Select a hard disk
-                    </option>
+                    <select
+                      value={
+                        viewSelectedHardDisk
+                      }
+                      onChange={(e) =>
+                        setViewSelectedHardDisk(
+                          e.target.value
+                        )
+                      }
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white"
+                    >
+                      <option value="">
+                        Select a hard disk
+                      </option>
 
-                    {allHardDisks.map(
-                      (hardDisk) => (
-                        <option
-                          key={
-                            hardDisk
-                          }
-                          value={
-                            hardDisk
-                          }
-                        >
-                          {hardDisk}
-                        </option>
-                      )
-                    )}
-                  </select>
-                )}
+                      {allHardDisks.map(
+                        (hardDisk) => (
+                          <option
+                            key={
+                              hardDisk
+                            }
+                            value={
+                              hardDisk
+                            }
+                          >
+                            {hardDisk}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  )}
               </div>
             </div>
 
@@ -2224,7 +2218,7 @@ export default function PastEvents({
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   {[
                     ["all", "All"],
-                    ["picknovate", "Picknnovate"],
+                    ["picknnovate", "Picknnovate"],
                     ["external", "External"],
                   ].map(
                     ([value, label]) => (
@@ -2236,12 +2230,11 @@ export default function PastEvents({
                             value as SourceFilter
                           )
                         }
-                        className={`rounded-xl border px-3 py-3 text-sm transition-all duration-200 ${
-                          pdfSourceFilter ===
-                          value
+                        className={`rounded-xl border px-3 py-3 text-sm transition-all duration-200 ${pdfSourceFilter ===
+                            value
                             ? "border-white bg-white text-black hover:bg-zinc-200"
                             : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:-translate-y-0.5 hover:border-zinc-600 hover:bg-zinc-800 hover:text-white"
-                        }`}
+                          }`}
                       >
                         {label}
                       </button>
@@ -2274,12 +2267,11 @@ export default function PastEvents({
                             value as FilterType
                           )
                         }
-                        className={`rounded-xl border px-3 py-3 text-sm transition ${
-                          filterType ===
-                          value
+                        className={`rounded-xl border px-3 py-3 text-sm transition ${filterType ===
+                            value
                             ? "border-white bg-white text-black hover:bg-zinc-200"
                             : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-white"
-                        }`}
+                          }`}
                       >
                         {label}
                       </button>
@@ -2291,201 +2283,201 @@ export default function PastEvents({
               <div className="mt-5">
                 {filterType ===
                   "event" && (
-                  <select
-                    value={
-                      selectedEventId
-                    }
-                    onChange={(e) =>
-                      setSelectedEventId(
-                        e.target.value
-                      )
-                    }
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white"
-                  >
-                    <option value="">
-                      Select an event
-                    </option>
-
-                    {events
-                      .filter(
-                        (event) =>
-                          pdfSourceFilter ===
-                            "all" ||
-                          event.source ===
-                            pdfSourceFilter
-                      )
-                      .map(
-                        (event) => (
-                          <option
-                            key={
-                              event.id
-                            }
-                            value={
-                              event.id
-                            }
-                          >
-                            {event.name} —{" "}
-                            {
-                              event.clientName
-                            }
-                          </option>
+                    <select
+                      value={
+                        selectedEventId
+                      }
+                      onChange={(e) =>
+                        setSelectedEventId(
+                          e.target.value
                         )
-                      )}
-                  </select>
-                )}
+                      }
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white"
+                    >
+                      <option value="">
+                        Select an event
+                      </option>
+
+                      {events
+                        .filter(
+                          (event) =>
+                            pdfSourceFilter ===
+                            "all" ||
+                            event.source ===
+                            pdfSourceFilter
+                        )
+                        .map(
+                          (event) => (
+                            <option
+                              key={
+                                event.id
+                              }
+                              value={
+                                event.id
+                              }
+                            >
+                              {event.name} —{" "}
+                              {
+                                event.clientName
+                              }
+                            </option>
+                          )
+                        )}
+                    </select>
+                  )}
 
                 {filterType ===
                   "date" && (
-                  <input
-                    type="date"
-                    value={
-                      selectedDate
-                    }
-                    onChange={(e) =>
-                      setSelectedDate(
-                        e.target.value
-                      )
-                    }
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
-                  />
-                )}
-
-                {filterType ===
-                  "range" && (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-2 block text-xs text-zinc-500">
-                        From
-                      </label>
-
-                      <input
-                        type="date"
-                        value={
-                          startDate
-                        }
-                        onChange={(e) =>
-                          setStartDate(
-                            e.target.value
-                          )
-                        }
-                        className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-2 block text-xs text-zinc-500">
-                        To
-                      </label>
-
-                      <input
-                        type="date"
-                        value={
-                          endDate
-                        }
-                        onChange={(e) =>
-                          setEndDate(
-                            e.target.value
-                          )
-                        }
-                        className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {filterType ===
-                  "month" && (
-                  <div>
-                    <label className="mb-2 block text-xs text-zinc-500">
-                      Event Month
-                    </label>
-
                     <input
-                      type="month"
+                      type="date"
                       value={
-                        selectedMonth
+                        selectedDate
                       }
                       onChange={(e) =>
-                        setSelectedMonth(
+                        setSelectedDate(
                           e.target.value
                         )
                       }
                       className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
                     />
+                  )}
 
-                    <p className="mt-2 text-xs text-zinc-500">
-                      This filters events using their Event Date.
-                    </p>
-                  </div>
-                )}
+                {filterType ===
+                  "range" && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-2 block text-xs text-zinc-500">
+                          From
+                        </label>
+
+                        <input
+                          type="date"
+                          value={
+                            startDate
+                          }
+                          onChange={(e) =>
+                            setStartDate(
+                              e.target.value
+                            )
+                          }
+                          className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-2 block text-xs text-zinc-500">
+                          To
+                        </label>
+
+                        <input
+                          type="date"
+                          value={
+                            endDate
+                          }
+                          onChange={(e) =>
+                            setEndDate(
+                              e.target.value
+                            )
+                          }
+                          className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                {filterType ===
+                  "month" && (
+                    <div>
+                      <label className="mb-2 block text-xs text-zinc-500">
+                        Event Month
+                      </label>
+
+                      <input
+                        type="month"
+                        value={
+                          selectedMonth
+                        }
+                        onChange={(e) =>
+                          setSelectedMonth(
+                            e.target.value
+                          )
+                        }
+                        className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark]"
+                      />
+
+                      <p className="mt-2 text-xs text-zinc-500">
+                        This filters events using their Event Date.
+                      </p>
+                    </div>
+                  )}
 
                 {filterType ===
                   "category" && (
-                  <select
-                    value={
-                      selectedCategory
-                    }
-                    onChange={(e) =>
-                      setSelectedCategory(
-                        e.target.value
-                      )
-                    }
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white"
-                  >
-                    <option value="">
-                      Select a category
-                    </option>
+                    <select
+                      value={
+                        selectedCategory
+                      }
+                      onChange={(e) =>
+                        setSelectedCategory(
+                          e.target.value
+                        )
+                      }
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white"
+                    >
+                      <option value="">
+                        Select a category
+                      </option>
 
-                    {categories.map(
-                      (category) => (
-                        <option
-                          key={
-                            category
-                          }
-                          value={
-                            category
-                          }
-                        >
-                          {category}
-                        </option>
-                      )
-                    )}
-                  </select>
-                )}
+                      {categories.map(
+                        (category) => (
+                          <option
+                            key={
+                              category
+                            }
+                            value={
+                              category
+                            }
+                          >
+                            {category}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  )}
 
                 {filterType ===
                   "hardDisk" && (
-                  <select
-                    value={
-                      selectedHardDisk
-                    }
-                    onChange={(e) =>
-                      setSelectedHardDisk(
-                        e.target.value
-                      )
-                    }
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white"
-                  >
-                    <option value="">
-                      Select a hard disk
-                    </option>
+                    <select
+                      value={
+                        selectedHardDisk
+                      }
+                      onChange={(e) =>
+                        setSelectedHardDisk(
+                          e.target.value
+                        )
+                      }
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white"
+                    >
+                      <option value="">
+                        Select a hard disk
+                      </option>
 
-                    {allHardDisks.map(
-                      (hardDisk) => (
-                        <option
-                          key={
-                            hardDisk
-                          }
-                          value={
-                            hardDisk
-                          }
-                        >
-                          {hardDisk}
-                        </option>
-                      )
-                    )}
-                  </select>
-                )}
+                      {allHardDisks.map(
+                        (hardDisk) => (
+                          <option
+                            key={
+                              hardDisk
+                            }
+                            value={
+                              hardDisk
+                            }
+                          >
+                            {hardDisk}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  )}
               </div>
 
               <div className="mt-8">
@@ -2613,7 +2605,7 @@ export default function PastEvents({
                 <p className="mt-1 text-sm text-zinc-500">
                   {editingExternalEvent
                     ? "Update the external event details."
-                    : "Add a simple event record without creating a Picknovate gallery."}
+                    : "Add a simple event record without creating a Picknnovate gallery."}
                 </p>
               </div>
 
@@ -2680,11 +2672,10 @@ export default function PastEvents({
                     aria-invalid={Boolean(
                       externalFieldErrors.clientName
                     )}
-                    className={`w-full rounded-xl border bg-zinc-900 px-4 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-white ${
-                      externalFieldErrors.clientName
+                    className={`w-full rounded-xl border bg-zinc-900 px-4 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-white ${externalFieldErrors.clientName
                         ? "border-red-500/70"
                         : "border-zinc-800"
-                    }`}
+                      }`}
                   />
 
                   {externalFieldErrors.clientName && (
@@ -2718,11 +2709,10 @@ export default function PastEvents({
                     aria-invalid={Boolean(
                       externalFieldErrors.name
                     )}
-                    className={`w-full rounded-xl border bg-zinc-900 px-4 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-white ${
-                      externalFieldErrors.name
+                    className={`w-full rounded-xl border bg-zinc-900 px-4 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-white ${externalFieldErrors.name
                         ? "border-red-500/70"
                         : "border-zinc-800"
-                    }`}
+                      }`}
                   />
 
                   {externalFieldErrors.name && (
@@ -2769,11 +2759,10 @@ export default function PastEvents({
                     aria-invalid={Boolean(
                       externalFieldErrors.eventCategory
                     )}
-                    className={`w-full rounded-xl border bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white ${
-                      externalFieldErrors.eventCategory
+                    className={`w-full rounded-xl border bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white ${externalFieldErrors.eventCategory
                         ? "border-red-500/70"
                         : "border-zinc-800"
-                    }`}
+                      }`}
                   >
                     <option
                       value=""
@@ -2828,11 +2817,10 @@ export default function PastEvents({
                     aria-invalid={Boolean(
                       externalFieldErrors.eventDate
                     )}
-                    className={`w-full rounded-xl border bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark] ${
-                      externalFieldErrors.eventDate
+                    className={`w-full rounded-xl border bg-zinc-900 px-4 py-3 text-sm text-white outline-none focus:border-white [color-scheme:dark] ${externalFieldErrors.eventDate
                         ? "border-red-500/70"
                         : "border-zinc-800"
-                    }`}
+                      }`}
                   />
 
                   {externalFieldErrors.eventDate && (
@@ -2847,45 +2835,44 @@ export default function PastEvents({
                 {/* Custom Event Category */}
                 {externalForm.eventCategory ===
                   "Other" && (
-                  <div className="sm:col-span-2">
-                    <label className="mb-2 block text-xs text-amber-400">
-                      Custom Event Category *
-                    </label>
+                    <div className="sm:col-span-2">
+                      <label className="mb-2 block text-xs text-amber-400">
+                        Custom Event Category *
+                      </label>
 
-                    <input
-                      ref={
-                        customEventCategoryRef
-                      }
-                      type="text"
-                      value={
-                        externalForm.customEventCategory
-                      }
-                      onChange={(e) =>
-                        updateExternalForm(
-                          "customEventCategory",
-                          e.target.value
-                        )
-                      }
-                      placeholder="Please specify your event category"
-                      aria-invalid={Boolean(
-                        externalFieldErrors.customEventCategory
-                      )}
-                      className={`w-full rounded-xl border bg-zinc-900 px-4 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-amber-400 ${
-                        externalFieldErrors.customEventCategory
-                          ? "border-red-500/70"
-                          : "border-amber-400/30"
-                      }`}
-                    />
-
-                    {externalFieldErrors.customEventCategory && (
-                      <p className="mt-2 text-xs text-red-400">
-                        {
-                          externalFieldErrors.customEventCategory
+                      <input
+                        ref={
+                          customEventCategoryRef
                         }
-                      </p>
-                    )}
-                  </div>
-                )}
+                        type="text"
+                        value={
+                          externalForm.customEventCategory
+                        }
+                        onChange={(e) =>
+                          updateExternalForm(
+                            "customEventCategory",
+                            e.target.value
+                          )
+                        }
+                        placeholder="Please specify your event category"
+                        aria-invalid={Boolean(
+                          externalFieldErrors.customEventCategory
+                        )}
+                        className={`w-full rounded-xl border bg-zinc-900 px-4 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-amber-400 ${externalFieldErrors.customEventCategory
+                            ? "border-red-500/70"
+                            : "border-amber-400/30"
+                          }`}
+                      />
+
+                      {externalFieldErrors.customEventCategory && (
+                        <p className="mt-2 text-xs text-red-400">
+                          {
+                            externalFieldErrors.customEventCategory
+                          }
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                 {/* Phone Number */}
                 <div>
