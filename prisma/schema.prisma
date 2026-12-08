@@ -155,6 +155,12 @@ model Studio {
   attendanceCode        String? @unique
   monthlyLeaveAllowance Int     @default(0)
   commonHolidays        Json?
+  staff            Staff[]
+
+  // Attendance settings
+  attendanceCode        String? @unique
+  monthlyLeaveAllowance Int     @default(0)
+  commonHolidays        Json?
 }
 
 model Admin {
@@ -170,6 +176,8 @@ model Admin {
 
   studio     Studio      @relation(fields: [studioId], references: [id], onDelete: Cascade)
   authSecret AuthSecret?
+
+  approvedLeaveRequests LeaveRequest[] @relation("LeaveApprovedBy")
 
   approvedLeaveRequests LeaveRequest[] @relation("LeaveApprovedBy")
 }
@@ -232,6 +240,23 @@ model playing_with_neon {
 enum FolderSelectionStatus {
   SELECTING
   COMPLETED
+}
+
+enum SalaryType {
+  MONTHLY
+  DAILY
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  HALF_DAY
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum SalaryType {
@@ -415,7 +440,7 @@ model StudioProfilePortfolio {
 model Staff {
   id          String   @id @default(cuid())
   studioId    String
-  employeeId  String
+  employeeId  String  
   fullName    String
   phone       String
   email       String?

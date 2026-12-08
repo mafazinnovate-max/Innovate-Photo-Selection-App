@@ -9,6 +9,7 @@ import PicknovateLoader from "@/components/admin/picknovate-loader";
 import {
   LayoutDashboard,
   CalendarDays,
+  CalendarCheck,
   Settings,
   LogOut,
   Menu,
@@ -35,6 +36,11 @@ const menuItems = [
     name: "Events",
     href: "/events",
     icon: CalendarDays,
+  },
+  {
+  name: "Attendance",
+  href: "/attendance",
+  icon: CalendarCheck,
   },
   {
     name: "Contracts & Quotations",
