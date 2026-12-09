@@ -33,6 +33,7 @@ interface ApprovedLeave {
     staffId: string;
     startDate: string;
     endDate: string;
+    leaveType: string;
     duration: "FULL_DAY" | "HALF_DAY";
 }
 
@@ -149,6 +150,8 @@ export default function AttendanceGrid({
         "FULL_DAY" | "HALF_DAY"
     >();
 
+    const approvedLeaveTypeMap = new Map<string, string>();
+
     approvedLeaves.forEach((leave) => {
         const start = new Date(`${leave.startDate}T00:00:00Z`);
         const end = new Date(`${leave.endDate}T00:00:00Z`);
@@ -164,6 +167,11 @@ export default function AttendanceGrid({
                 `${leave.staffId}:${dateKey}`,
                 leave.duration,
             );
+
+            approvedLeaveTypeMap.set(
+    `${leave.staffId}:${dateKey}`,
+    leave.leaveType,
+);
         }
     });
 
@@ -351,6 +359,8 @@ function getDayInfo(member: StaffAttendance, day: number) {
     const times = attendanceTimesByKey[key];
 
     const approvedLeaveDuration = approvedLeaveMap.get(key);
+    const approvedLeaveType = approvedLeaveTypeMap.get(key);
+    const isPaidLeave = approvedLeaveType?.replace("_HALF", "") === "EL";
     const isApprovedLeave = approvedLeaveDuration !== undefined;
     const isHalfDayLeave = approvedLeaveDuration === "HALF_DAY";
     const isHalfDayPresent = isHalfDayLeave && status === "PRESENT";
@@ -376,47 +386,52 @@ function getDayInfo(member: StaffAttendance, day: number) {
         isFutureDate ||
         isApprovedLeave;
 
-    const displayLabel = isApprovedLeave
-        ? isHalfDayLeave
-            ? "½"
-            : "L"
-        : status
-          ? statusLabels[status]
-          : isHoliday
-            ? "H"
-            : isAutoAbsent
-              ? "A"
-              : "—";
+  const displayLabel = isApprovedLeave
+    ? isHalfDayLeave
+        ? isPaidLeave
+            ? "½PL"
+            : "½UL"
+        : isPaidLeave
+          ? "PL"
+          : "UL"
+    : status
+      ? statusLabels[status]
+      : isHoliday
+        ? "H"
+        : isAutoAbsent
+          ? "A"
+          : "—";
 
-    const displayTitle = isApprovedLeave
-        ? isHalfDayLeave
-            ? isHalfDayPresent
-                ? "HALF DAY LEAVE + PRESENT — Staff checked in"
-                : "HALF DAY LEAVE — Approved leave"
-            : "FULL DAY LEAVE — Approved leave"
-        : isFutureDate
-          ? "Future date — Attendance editing disabled"
-          : status
-            ? `${status} — click to change`
-            : isHoliday
-              ? "Holiday — click to mark attendance"
-              : isAutoAbsent
-                ? "ABSENT — No attendance recorded for completed working day"
-                : "Not marked — click to mark Present";
+          
+const displayTitle = isApprovedLeave
+    ? isHalfDayLeave
+        ? isHalfDayPresent
+            ? `HALF DAY ${isPaidLeave ? "PAID" : "UNPAID"} LEAVE + PRESENT — Staff checked in`
+            : `HALF DAY ${isPaidLeave ? "PAID" : "UNPAID"} LEAVE — Approved leave`
+        : `FULL DAY ${isPaidLeave ? "PAID" : "UNPAID"} LEAVE — Approved leave`
+    : isFutureDate
+      ? "Future date — Attendance editing disabled"
+      : status
+        ? `${status} — click to change`
+        : isHoliday
+          ? "Holiday — click to mark attendance"
+          : isAutoAbsent
+            ? "ABSENT — No attendance recorded for completed working day"
+            : "Not marked — click to mark Present";
 
-    const markerStyle = isApprovedLeave
-        ? isHalfDayLeave
-            ? isHalfDayPresent
-                ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/20"
-                : "bg-amber-500/15 text-amber-400 border-amber-500/20"
-            : "bg-sky-500/15 text-sky-300 border-sky-500/20"
-        : status
-          ? statusStyles[status]
-          : isHoliday
-            ? "bg-sky-500/10 text-sky-300 border-sky-500/10"
-            : isAutoAbsent
-              ? statusStyles.ABSENT
-              : "bg-zinc-800/60 text-zinc-500 border-zinc-700/40";
+  const markerStyle = isApprovedLeave
+    ? isHalfDayLeave
+        ? isHalfDayPresent
+            ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/20"
+            : "bg-amber-500/15 text-amber-400 border-amber-500/20"
+        : "bg-sky-500/15 text-sky-300 border-sky-500/20"
+    : status
+      ? statusStyles[status]
+      : isHoliday
+        ? "bg-sky-500/10 text-sky-300 border-sky-500/10"
+        : isAutoAbsent
+          ? statusStyles.ABSENT
+          : "bg-zinc-800/60 text-zinc-500 border-zinc-700/40";
 
     const showTimes =
         !isApprovedLeave &&
@@ -821,17 +836,29 @@ function getDayInfo(member: StaffAttendance, day: number) {
                                     Absent
                                 </span>
                                 <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300">L</b>
-                                    Full day leave
-                                </span>
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">½</b>
-                                    Half day leave
-                                </span>
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">½</b>
-                                    Half day leave + Present
-                                </span>
+    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300">PL</b>
+    Full day Paid Leave
+</span>
+<span className="flex items-center gap-2">
+    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300">UL</b>
+    Full day Unpaid Leave
+</span>
+                               <span className="flex items-center gap-2">
+    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">½PL</b>
+    Half day Paid Leave
+</span>
+<span className="flex items-center gap-2">
+    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">½UL</b>
+    Half day Unpaid Leave
+</span>
+<span className="flex items-center gap-2">
+    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">½PL</b>
+    Half day Paid Leave + Present
+</span>
+<span className="flex items-center gap-2">
+    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">½UL</b>
+    Half day Unpaid Leave + Present
+</span>
                                 <span className="flex items-center gap-2">
                                     <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300">H</b>
                                     Holiday
