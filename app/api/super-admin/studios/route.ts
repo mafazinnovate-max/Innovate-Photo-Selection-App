@@ -143,9 +143,9 @@ export async function POST(request: Request) {
 
         const planPrices: Record<Plan, number> = {
             Trial: 0,
-            Basic: 1999,
-            Pro: 4999,
-            Premium: 9999,
+            Basic: 1499,
+            Pro: 2999,
+            Premium: 5499,
         };
 
         const plan: Plan = validPlans.includes(data.plan)

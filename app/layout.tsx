@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Figtree } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,12 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#09090b",
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
 
@@ -33,6 +39,14 @@ export const metadata: Metadata = {
     "PICKNNOVATE is an all-in-one platform for photography studios. Simplify online photo selection, client proofing, project management, contracts, quotations, team management and business websites.",
 
   applicationName: "PICKNNOVATE",
+
+  manifest: "/manifest.webmanifest",
+
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "PICKNNOVATE",
+  },
 
   keywords: [
     "PICKNNOVATE",
