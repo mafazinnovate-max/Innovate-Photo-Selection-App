@@ -148,13 +148,14 @@ export default async function AttendancePage() {
     }));
 
     const serializedApprovedLeaves = approvedLeaves.map((leave) => ({
-        staffId: leave.staffId,
-        startDate: leave.startDate.toISOString().slice(0, 10),
-        endDate: leave.endDate.toISOString().slice(0, 10),
-        duration: leave.leaveType.endsWith("_HALF")
-            ? "HALF_DAY" as const
-            : "FULL_DAY" as const,
-    }));
+    staffId: leave.staffId,
+    startDate: leave.startDate.toISOString().slice(0, 10),
+    endDate: leave.endDate.toISOString().slice(0, 10),
+    leaveType: leave.leaveType,
+    duration: leave.leaveType.endsWith("_HALF")
+        ? "HALF_DAY" as const
+        : "FULL_DAY" as const,
+}));
 
     const commonHolidays = readCommonHolidays(studio?.commonHolidays);
 

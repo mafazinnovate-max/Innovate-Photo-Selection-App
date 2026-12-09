@@ -190,6 +190,9 @@ export default function StaffLeaveManagement() {
     const pendingCount = leaveRequests.filter(
         (leave) => leave.status === "PENDING",
     ).length;
+    const rejectedCount = leaveRequests.filter(
+    (leave) => leave.status === "REJECTED",
+).length;
 
     const totalPages = Math.max(
         1,
@@ -473,20 +476,31 @@ export default function StaffLeaveManagement() {
                 )}
             </div>
 
-            <StatCard
-                tone="g"
-                value={approvedCount}
-                className="order-first min-h-[120px] min-[900px]:order-none min-[900px]:col-start-3 min-[900px]:row-start-1"
-            >
-                Approved
-            </StatCard>
-            <StatCard
-                tone="y"
-                value={pendingCount}
-                className="order-first min-h-[120px] min-[900px]:order-none min-[900px]:col-start-4 min-[900px]:row-start-1"
-            >
-                Pending
-            </StatCard>
+          <div className="col-span-2 order-first grid grid-cols-3 gap-2.5 min-[900px]:col-start-3 min-[900px]:row-start-1 min-[900px]:order-none min-[900px]:gap-3">
+    <StatCard
+        tone="g"
+        value={approvedCount}
+        className="min-h-[120px]"
+    >
+        Approved
+    </StatCard>
+
+    <StatCard
+        tone="y"
+        value={pendingCount}
+        className="min-h-[120px]"
+    >
+        Pending
+    </StatCard>
+
+    <StatCard
+        tone="r"
+        value={rejectedCount}
+        className="min-h-[120px]"
+    >
+        Rejected
+    </StatCard>
+</div>
         </div>
     );
 }

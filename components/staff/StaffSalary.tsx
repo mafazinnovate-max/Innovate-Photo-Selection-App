@@ -4,12 +4,13 @@ type Props = {
     salaryType: "MONTHLY" | "DAILY";
     originalSalary: number | null;
     finalSalary: number;
-    counts: {
-        present: number;
-        absent: number;
-        halfDay: number;
-        leaveDays: number;
-    };
+   counts: {
+    present: number;
+    absent: number;
+    paidHalfDay: number;
+    unpaidHalfDay: number;    paidLeaveDays: number;
+    unpaidLeaveDays: number;
+};
 };
 
 function formatAmount(amount: number) {
@@ -136,17 +137,28 @@ export default function StaffSalary({
             ) : null}
 
             <StatCard tone="g" value={counts.present}>
-                Present
-            </StatCard>
-            <StatCard tone="r" value={counts.absent}>
-                Absent
-            </StatCard>
-            <StatCard tone="y" value={counts.halfDay}>
-                Half day
-            </StatCard>
-            <StatCard tone="bl" value={counts.leaveDays}>
-                Approved leave
-            </StatCard>
+    Present
+</StatCard>
+
+<StatCard tone="r" value={counts.absent}>
+    Absent
+</StatCard>
+
+<StatCard tone="g" value={counts.paidHalfDay}>
+    Paid Half Day
+</StatCard>
+
+<StatCard tone="r" value={counts.unpaidHalfDay}>
+    Unpaid Half Day
+</StatCard>
+
+<StatCard tone="g" value={counts.paidLeaveDays}>
+    Paid Leave
+</StatCard>
+
+<StatCard tone="r" value={counts.unpaidLeaveDays}>
+    Unpaid Leave
+</StatCard>
         </div>
     );
 }

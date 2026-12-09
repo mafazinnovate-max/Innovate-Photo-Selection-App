@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 type AttendanceRecord = {
     date: string;
     status: "PRESENT" | "ABSENT" | "HALF_DAY" | "LEAVE" | "HOLIDAY";
+    leaveType?: string | null;
     checkIn: string | null;
     checkOut: string | null;
 };
@@ -94,6 +95,38 @@ const statusLabels: Record<AttendanceStatus, string> = {
     LEAVE: "Leave (L)",
     HOLIDAY: "Holiday (H)",
 };
+function getStatusLabel(record: AttendanceRecord) {
+    const leaveType = record.leaveType ?? "";
+    const baseLeaveType = leaveType.replace("_HALF", "");
+    const isHalfDayLeave = leaveType.endsWith("_HALF");
+    const hasPresent = record.status === "PRESENT";
+
+    if (baseLeaveType === "EL") {
+        const label = isHalfDayLeave
+            ? "Half Day Paid Leave"
+            : "Paid Leave";
+
+        return isHalfDayLeave && hasPresent
+            ? `${label} + Present`
+            : label;
+    }
+
+    if (
+        baseLeaveType === "CL" ||
+        baseLeaveType === "SL" ||
+        baseLeaveType === "LWP"
+    ) {
+        const label = isHalfDayLeave
+            ? "Half Day Unpaid Leave"
+            : "Unpaid Leave";
+
+        return isHalfDayLeave && hasPresent
+            ? `${label} + Present`
+            : label;
+    }
+
+    return statusLabels[record.status];
+}
 
 const calendarInputClass =
     "min-w-0 max-w-full w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-sm font-medium text-zinc-900 outline-none [color-scheme:light] focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20";
@@ -456,9 +489,7 @@ export default function AdminAttendanceHistory() {
                                                                                         className={`inline-flex shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold ${statusStyles[record.status]}`}
                                                                                     >
                                                                                         {
-                                                                                            statusLabels[
-                                                                                                record.status
-                                                                                            ]
+                                                                                           getStatusLabel(record)
                                                                                         }
                                                                                     </span>
                                                                                 </div>
@@ -533,9 +564,7 @@ export default function AdminAttendanceHistory() {
                                                                                                 className={`inline-flex whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold ${statusStyles[record.status]}`}
                                                                                             >
                                                                                                 {
-                                                                                                    statusLabels[
-                                                                                                        record.status
-                                                                                                    ]
+                                                                                                   getStatusLabel(record)
                                                                                                 }
                                                                                             </span>
                                                                                         </td>
@@ -713,6 +742,19 @@ export default function AdminAttendanceHistory() {
                                                                             ? ` · ${member.designation}`
                                                                             : ""}
                                                                     </p>
+
+                                                                    {record.status === "LEAVE" ||
+record.leaveType ? (
+    <span
+        className={`mt-2 inline-flex rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+            record.leaveType?.replace("_HALF", "") === "EL"
+                ? "border-emerald-500/20 bg-emerald-500/15 text-emerald-400"
+                : "border-amber-500/20 bg-amber-500/15 text-amber-400"
+        }`}
+    >
+        {getStatusLabel(record)}
+    </span>
+) : null}
                                                                 </div>
 
                                                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-left text-xs text-zinc-400 sm:block sm:shrink-0 sm:text-right">

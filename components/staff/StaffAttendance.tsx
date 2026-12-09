@@ -34,7 +34,7 @@ type ApprovedLeave = {
 type HistoryRecord = {
     id: string;
     date: string;
-    status: "PRESENT" | "ABSENT" | "HALF_DAY";
+    status: "PRESENT" | "ABSENT" | "HALF_DAY" | "HOLIDAY";
     checkIn: string | null;
     checkOut: string | null;
 };
@@ -48,7 +48,13 @@ type HistorySummary = {
 
 type DailyHistoryItem = {
     date: string;
-    status: "PRESENT" | "ABSENT" | "HALF_DAY" | "ON_LEAVE";
+    status:
+        | "PRESENT"
+        | "ABSENT"
+        | "HALF_DAY"
+        | "ON_LEAVE"
+        | "ON_EARNED_LEAVE"
+        | "HOLIDAY";
     checkIn: string | null;
     checkOut: string | null;
     leaveType?: string;
@@ -77,7 +83,7 @@ const LEAVE_NAMES: Record<string, string> = {
 function leaveName(type?: string) {
     const base = (type ?? "").replace("_HALF", "");
 
-    return LEAVE_NAMES[base] ?? base;
+    return base === "EL" ? "Earned Leave" : "Leave";
 }
 
 function getTodayIST() {
@@ -143,7 +149,9 @@ function getDailyHistory(
             if (!items.has(date)) {
                 items.set(date, {
                     date,
-                    status: "ON_LEAVE",
+                    status: leave.leaveType.replace("_HALF", "") === "EL"
+    ? "ON_EARNED_LEAVE"
+    : "ON_LEAVE",
                     checkIn: null,
                     checkOut: null,
                     leaveType: leave.leaveType,
@@ -167,15 +175,25 @@ function getDailyHistory(
     }
 
     return Array.from(items.values()).sort((a, b) =>
-        b.date.localeCompare(a.date),
-    );
+    a.date.localeCompare(b.date),
+);
 }
 
 function statusLabel(status: DailyHistoryItem["status"]) {
-    if (status === "ON_LEAVE") return "On leave";
-    if (status === "HALF_DAY") return "Half day";
-
-    return status.charAt(0) + status.slice(1).toLowerCase();
+    switch (status) {
+        case "ON_LEAVE":
+            return "Leave";
+        case "ON_EARNED_LEAVE":
+            return "Earned Leave";
+        case "HOLIDAY":
+            return "Holiday";
+        case "HALF_DAY":
+            return "Half day";
+        case "PRESENT":
+            return "Present";
+        case "ABSENT":
+            return "Absent";
+    }
 }
 
 function statusTag(status: DailyHistoryItem["status"]) {
@@ -188,6 +206,10 @@ function statusTag(status: DailyHistoryItem["status"]) {
             return tone.y.tag;
         case "ON_LEAVE":
             return tone.bl.tag;
+        case "ON_EARNED_LEAVE":
+            return "bg-[rgba(190,150,255,.16)] text-purple-300";
+        case "HOLIDAY":
+            return "bg-[rgba(100,200,220,.16)] text-cyan-300";
     }
 }
 
@@ -201,6 +223,10 @@ function calendarCell(status: DailyHistoryItem["status"] | undefined) {
             return "bg-[rgba(255,201,60,.16)] text-[var(--sp-y)]";
         case "ON_LEAVE":
             return "bg-[rgba(125,180,255,.16)] text-[var(--sp-bl)]";
+        case "ON_EARNED_LEAVE":
+            return "bg-[rgba(190,150,255,.16)] text-purple-300";
+        case "HOLIDAY":
+            return "bg-[rgba(100,200,220,.16)] text-cyan-300";
         default:
             return "bg-[var(--sp-s2)] text-[var(--sp-mu)]";
     }
@@ -364,11 +390,17 @@ export default function StaffAttendance() {
         selectedMonth,
     );
 
-    const approvedLeaveDays = new Set(
-        dailyHistory
-            .filter((item) => item.status === "ON_LEAVE")
-            .map((item) => item.date),
-    ).size;
+ const paidLeaveDays = new Set(
+    dailyHistory
+        .filter((item) => item.status === "ON_EARNED_LEAVE")
+        .map((item) => item.date),
+).size;
+
+const unpaidLeaveDays = new Set(
+    dailyHistory
+        .filter((item) => item.status === "ON_LEAVE")
+        .map((item) => item.date),
+).size;
 
     const totalPages = Math.max(
         1,
@@ -493,19 +525,29 @@ export default function StaffAttendance() {
                 )}
             </div>
 
-            {/* Month totals */}
-            <StatCard tone="g" value={summary.present} className="min-h-[130px]">
-                Present
-            </StatCard>
-            <StatCard tone="r" value={summary.absent} className="min-h-[130px]">
-                Absent
-            </StatCard>
-            <StatCard tone="y" value={summary.halfDay} className="min-h-[130px]">
-                Half day
-            </StatCard>
-            <StatCard tone="bl" value={approvedLeaveDays} className="min-h-[130px]">
-                Approved leave
-            </StatCard>
+    
+        {/* Month totals */}
+<div className="col-span-2 grid grid-cols-2 gap-2.5 min-[900px]:col-span-4 min-[900px]:grid-cols-5 min-[900px]:gap-3">
+    <StatCard tone="g" value={summary.present} className="min-h-[130px]">
+        Present
+    </StatCard>
+
+    <StatCard tone="r" value={summary.absent} className="min-h-[130px]">
+        Absent
+    </StatCard>
+
+    <StatCard tone="y" value={summary.halfDay} className="min-h-[130px]">
+        Half day
+    </StatCard>
+
+    <StatCard tone="g" value={paidLeaveDays} className="min-h-[130px]">
+        Paid Leave
+    </StatCard>
+
+    <StatCard tone="r" value={unpaidLeaveDays} className="min-h-[130px]">
+        Unpaid Leave
+    </StatCard>
+</div>
 
             {/* Calendar */}
             <div className={`${card} col-span-2`}>
@@ -528,14 +570,15 @@ export default function StaffAttendance() {
                         className={`${field} !h-10 !w-auto !px-3`}
                     />
                 </div>
-
-                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--sp-mu)]">
-                    <span className="text-[var(--sp-g)]">● Present</span>
-                    <span className="text-[var(--sp-bl)]">● Leave</span>
-                    <span className="text-[var(--sp-y)]">● Half day</span>
-                    <span className="text-[var(--sp-r)]">● Absent</span>
-                    <span className="text-[var(--sp-y)]">○ Today</span>
-                </div>
+<div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--sp-mu)]">
+    <span className="text-[var(--sp-g)]">● Present</span>
+    <span className="text-[var(--sp-bl)]">● Leave</span>
+    <span className="text-purple-300">● Earned Leave</span>
+    <span className="text-cyan-300">● Holiday</span>
+    <span className="text-[var(--sp-y)]">● Half day</span>
+    <span className="text-[var(--sp-r)]">● Absent</span>
+    <span className="text-[var(--sp-y)]">○ Today</span>
+</div>
 
                 {historyLoading ? (
                     <p className="mt-6 text-sm text-[var(--sp-mu)]">
@@ -620,27 +663,55 @@ export default function StaffAttendance() {
                                             {formatDate(item.date)}
                                         </b>
                                         <small className="mt-1 block text-sm text-[var(--sp-mu)]">
-                                            {item.status === "ON_LEAVE"
-                                                ? leaveName(item.leaveType)
-                                                : `In ${formatTime(item.checkIn)} · Out ${formatTime(item.checkOut)}`}
+                                           {item.status === "ON_LEAVE" ||
+item.status === "ON_EARNED_LEAVE"
+    ? leaveName(item.leaveType)
+    : item.status === "HOLIDAY"
+      ? "Common holiday"
+      : `In ${formatTime(item.checkIn)} · Out ${formatTime(item.checkOut)}`}
                                         </small>
                                     </div>
 
-                                    <div className="flex flex-wrap items-center justify-end gap-2">
-                                        {item.leaveType?.endsWith("_HALF") && (
-                                            <span
-                                                className={`${tagBase} ${tone.y.tag} !px-3.5 !py-1.5 !text-[13px]`}
-                                            >
-                                                Half day
-                                            </span>
-                                        )}
+                                   <div className="flex flex-wrap items-center justify-end gap-2">
+  {item.leaveType && (
+    <span
+        className={`${tagBase} ${
+            item.leaveType.replace("_HALF", "") === "EL"
+                ? tone.g.tag
+                : tone.r.tag
+        } !px-3.5 !py-1.5 !text-[13px]`}
+    >
+        {item.leaveType.replace("_HALF", "") === "EL"
+            ? "Paid"
+            : "Unpaid"}
+    </span>
+)}
 
-                                        <span
-                                            className={`${tagBase} ${statusTag(item.status)} !px-3.5 !py-1.5 !text-[13px]`}
-                                        >
-                                            {statusLabel(item.status)}
-                                        </span>
-                                    </div>
+    {item.leaveType?.endsWith("_HALF") && (
+        <span
+            className={`${tagBase} ${tone.y.tag} !px-3.5 !py-1.5 !text-[13px]`}
+        >
+            Half day
+        </span>
+    )}
+
+
+   {item.leaveType &&
+    item.status !== "ON_LEAVE" &&
+    item.status !== "ON_EARNED_LEAVE" && (
+        <span
+            className={`${tagBase} bg-[rgba(190,150,255,.16)] text-purple-300 !px-3.5 !py-1.5 !text-[13px]`}
+        >
+            {leaveName(item.leaveType)}
+        </span>
+    )}
+    
+    <span
+        className={`${tagBase} ${statusTag(item.status)} !px-3.5 !py-1.5 !text-[13px]`}
+    >
+        {statusLabel(item.status)}
+    </span>
+</div>
                                 </div>
                             ))}
                         </div>
