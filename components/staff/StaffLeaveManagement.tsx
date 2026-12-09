@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
 
 import {
     StatCard,
@@ -81,13 +82,10 @@ export default function StaffLeaveManagement() {
     const [reason, setReason] = useState("");
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
     const [page, setPage] = useState(1);
 
     async function loadLeaveRequests() {
         setLoading(true);
-        setError("");
 
         try {
             const response = await fetch("/api/staff/leave-requests", {
@@ -103,10 +101,11 @@ export default function StaffLeaveManagement() {
 
             setLeaveRequests(data.leaveRequests ?? []);
         } catch (err) {
-            setError(
+            toast.error(
                 err instanceof Error
                     ? err.message
                     : "Unable to load leave history.",
+                { toastId: "staff-leave-load-error" },
             );
         } finally {
             setLoading(false);
@@ -141,8 +140,6 @@ export default function StaffLeaveManagement() {
         if (busy) return;
 
         setBusy(true);
-        setError("");
-        setSuccess("");
 
         try {
             const response = await fetch("/api/staff/leave-requests", {
@@ -165,7 +162,7 @@ export default function StaffLeaveManagement() {
                 throw new Error(data.error || "Unable to submit leave request.");
             }
 
-            setSuccess("Leave request submitted.");
+            toast.success("Leave request submitted.");
             setPage(1);
             setStartDate("");
             setEndDate("");
@@ -174,7 +171,7 @@ export default function StaffLeaveManagement() {
 
             await loadLeaveRequests();
         } catch (err) {
-            setError(
+            toast.error(
                 err instanceof Error
                     ? err.message
                     : "Unable to submit leave request.",
@@ -343,19 +340,6 @@ export default function StaffLeaveManagement() {
                     >
                         {busy ? "Submitting…" : "Submit leave request"}
                     </button>
-
-                    <div className="min-h-[18px] text-[13px]" aria-live="polite">
-                        {success && (
-                            <p role="status" className="text-[var(--sp-g)]">
-                                {success}
-                            </p>
-                        )}
-                        {error && (
-                            <p role="alert" className="text-[var(--sp-r)]">
-                                {error}
-                            </p>
-                        )}
-                    </div>
                 </form>
             </div>
 

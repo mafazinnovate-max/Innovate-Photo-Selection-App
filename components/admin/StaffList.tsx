@@ -1,9 +1,10 @@
-
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import StaffPayrollAmounts from "./StaffPayrollAmounts";
+import ConfirmDialog from "./ConfirmDialog";
 
 interface StaffMember {
     id: string;
@@ -83,7 +84,6 @@ export default function StaffList({
 
     const [showCreateForm, setShowCreateForm] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
-    const [createError, setCreateError] = useState("");
     const [createFieldErrors, setCreateFieldErrors] =
         useState<CreateFieldErrors>({});
 
@@ -91,8 +91,6 @@ export default function StaffList({
         employeeId: string;
         temporaryPassword: string;
     } | null>(null);
-
-    const [successToast, setSuccessToast] = useState<string | null>(null);
 
     const fullNameRef = useRef<HTMLInputElement>(null);
     const phoneRef = useRef<HTMLInputElement>(null);
@@ -105,17 +103,11 @@ export default function StaffList({
     );
 
     const [isUpdating, setIsUpdating] = useState(false);
-    const [updateError, setUpdateError] = useState("");
-
-    useEffect(() => {
-        if (!successToast) return;
-
-        const timeout = window.setTimeout(() => {
-            setSuccessToast(null);
-        }, 4000);
-
-        return () => window.clearTimeout(timeout);
-    }, [successToast]);
+    const [deletingStaffId, setDeletingStaffId] = useState<string | null>(null);
+    const [pendingDelete, setPendingDelete] = useState<{
+        id: string;
+        name: string;
+    } | null>(null);
 
     function clearCreateFieldError(field: keyof CreateFieldErrors) {
         setCreateFieldErrors((current) => {
@@ -134,7 +126,6 @@ export default function StaffList({
         event.preventDefault();
 
         setIsUpdating(true);
-        setUpdateError("");
 
         const formData = new FormData(event.currentTarget);
 
@@ -162,7 +153,7 @@ export default function StaffList({
             const result = await response.json();
 
             if (!response.ok) {
-                setUpdateError(
+                toast.error(
                     typeof result.error === "string"
                         ? result.error
                         : "Unable to update staff.",
@@ -171,10 +162,10 @@ export default function StaffList({
             }
 
             setEditingStaffId(null);
-            setUpdateError("");
+            toast.success("Staff details updated successfully.");
             router.refresh();
         } catch {
-            setUpdateError("Unable to connect. Please try again.");
+            toast.error("Unable to connect. Please try again.");
         } finally {
             setIsUpdating(false);
         }
@@ -184,7 +175,6 @@ export default function StaffList({
         staffId: string,
         isActive: boolean,
     ) {
-        setUpdateError("");
         setIsUpdating(true);
 
         try {
@@ -197,7 +187,7 @@ export default function StaffList({
             const result = await response.json();
 
             if (!response.ok) {
-                setUpdateError(
+                toast.error(
                     typeof result.error === "string"
                         ? result.error
                         : "Unable to update staff status.",
@@ -206,18 +196,63 @@ export default function StaffList({
             }
 
             setEditingStaffId(null);
+            toast.success(
+                isActive
+                    ? "Staff activated successfully."
+                    : "Staff deactivated successfully.",
+            );
             router.refresh();
         } catch {
-            setUpdateError("Unable to connect. Please try again.");
+            toast.error("Unable to connect. Please try again.");
         } finally {
             setIsUpdating(false);
         }
     }
 
+
+    async function handleDeleteStaff(staffId: string, staffName: string) {
+        setDeletingStaffId(staffId);
+
+        try {
+            const response = await fetch(`/api/admin/staff/${staffId}`, {
+                method: "DELETE",
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                toast.error(
+                        typeof result.error === "string"
+                            ? result.error
+                            : "Unable to delete staff.",
+                    );
+                return;
+            }
+
+            setExpandedStaffId(null);
+            setEditingStaffId(null);
+            toast.success(`${staffName} deleted successfully.`);
+            router.refresh();
+        } catch {
+            toast.error("Unable to connect. Please try again.");
+        } finally {
+            setDeletingStaffId(null);
+        }
+    }
+
+
+    async function confirmDelete() {
+        if (!pendingDelete) return;
+
+        const { id, name } = pendingDelete;
+
+        await handleDeleteStaff(id, name);
+        setPendingDelete(null);
+    }
+
     async function handleCreateStaff(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        setCreateError("");
         setCreateFieldErrors({});
 
         const errors: CreateFieldErrors = {};
@@ -247,6 +282,7 @@ export default function StaffList({
 
         if (Object.keys(errors).length > 0) {
             setCreateFieldErrors(errors);
+            toast.error("Please fix the highlighted fields.");
 
             if (errors.fullName) {
                 fullNameRef.current?.focus();
@@ -293,7 +329,7 @@ export default function StaffList({
             const result = await response.json();
 
             if (!response.ok) {
-                setCreateError(
+                toast.error(
                     typeof result.error === "string"
                         ? result.error
                         : "Unable to create staff.",
@@ -306,14 +342,16 @@ export default function StaffList({
                 temporaryPassword: result.temporaryPassword,
             });
 
-            setSuccessToast(result.staff.employeeId);
+            toast.success(
+                `Staff created successfully. Staff ID: ${result.staff.employeeId}`,
+            );
 
             setShowCreateForm(false);
             form.reset();
             setCreateFieldErrors({});
             router.refresh();
         } catch {
-            setCreateError("Unable to connect. Please try again.");
+            toast.error("Unable to connect. Please try again.");
         } finally {
             setIsCreating(false);
         }
@@ -391,49 +429,41 @@ export default function StaffList({
         );
 
         setEditingStaffId(null);
-        setUpdateError("");
     }
 
     function openStaffEdit(staffId: string) {
         setExpandedStaffId(staffId);
         setEditingStaffId(staffId);
-        setUpdateError("");
     }
 
     return (
         <>
-            {/* Success Toast */}
-            {successToast && (
-                <div
-                    role="status"
-                    className="fixed right-4 top-20 z-[100] w-[calc(100%-2rem)] max-w-sm rounded-xl border border-emerald-700 bg-zinc-900 p-4 shadow-2xl"
-                >
-                    <div className="flex items-start gap-3">
-                        <span className="text-xl text-emerald-400">✓</span>
-
-                        <div className="min-w-0 flex-1">
-                            <p className="font-semibold text-white">
-                                Staff successfully created
-                            </p>
-                            <p className="mt-1 text-sm text-zinc-300">
-                                Staff ID:{" "}
-                                <span className="font-mono text-emerald-300">
-                                    {successToast}
-                                </span>
-                            </p>
-                        </div>
-
-                        <button
-                            type="button"
-                            onClick={() => setSuccessToast(null)}
-                            aria-label="Close notification"
-                            className="text-zinc-400 hover:text-white"
-                        >
-                            ✕
-                        </button>
-                    </div>
-                </div>
-            )}
+            <ConfirmDialog
+                open={pendingDelete !== null}
+                tone="danger"
+                title="Delete staff member?"
+                message={
+                    <>
+                        <p>
+                            Are you sure you want to permanently delete{" "}
+                            <strong className="text-white">
+                                {pendingDelete?.name}
+                            </strong>
+                            ?
+                        </p>
+                        <p>
+                            All attendance, leave and payroll records associated
+                            with this staff member will also be deleted. This
+                            action cannot be undone.
+                        </p>
+                    </>
+                }
+                confirmLabel="Delete"
+                loadingLabel="Deleting..."
+                loading={deletingStaffId !== null}
+                onConfirm={confirmDelete}
+                onCancel={() => setPendingDelete(null)}
+            />
 
             {/* Search and Add Staff */}
             <div className="sticky top-16 z-30 -mx-4 mb-6 flex flex-col gap-3 bg-zinc-950/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:flex-row sm:px-6 lg:top-0 lg:-mx-8 lg:px-8">
@@ -451,7 +481,6 @@ export default function StaffList({
                     type="button"
                     onClick={() => {
                         setShowCreateForm((current) => !current);
-                        setCreateError("");
                         setCreateFieldErrors({});
                     }}
                     className="rounded-xl border border-emerald-500/30 bg-emerald-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
@@ -633,12 +662,6 @@ export default function StaffList({
                         </label>
                     </div>
 
-                    {createError && (
-                        <p className="mt-4 text-sm text-red-400">
-                            {createError}
-                        </p>
-                    )}
-
                     <button
                         type="submit"
                         disabled={isCreating}
@@ -680,7 +703,6 @@ export default function StaffList({
                     </span>
                 )}
             </div>
-
             {/* Staff Cards - One Below Another */}
             {paginatedStaff.length > 0 ? (
                 <div className="grid grid-cols-1 gap-4">
@@ -757,6 +779,22 @@ export default function StaffList({
                                             ? "Deactivate"
                                             : "Activate"}
                                     </button>
+
+
+                                    <button
+                                        type="button"
+                                        disabled={isUpdating || deletingStaffId !== null}
+                                        onClick={() =>
+                                            setPendingDelete({
+                                                id: member.id,
+                                                name: member.fullName,
+                                            })
+                                        }
+                                        className="rounded-lg border border-red-900/70 px-4 py-2 text-sm text-red-300 transition hover:bg-red-950/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        {deletingStaffId === member.id ? "Deleting..." : "Delete"}
+                                    </button>
+
                                 </div>
 
                                 {/* Expanded Staff Details */}
@@ -986,12 +1024,6 @@ export default function StaffList({
                                                     </select>
                                                 </label>
 
-                                                {updateError && (
-                                                    <p className="text-sm text-red-400">
-                                                        {updateError}
-                                                    </p>
-                                                )}
-
                                                 <div className="flex flex-wrap gap-2">
                                                     <button
                                                         type="submit"
@@ -1010,7 +1042,6 @@ export default function StaffList({
                                                             setEditingStaffId(
                                                                 null,
                                                             );
-                                                            setUpdateError("");
                                                         }}
                                                         className="rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 disabled:opacity-50"
                                                     >

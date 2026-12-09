@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "react-toastify";
+
+import ConfirmDialog from "./ConfirmDialog";
 
 type LeaveStatus = "PENDING" | "APPROVED" | "REJECTED";
 type LeaveFilter = LeaveStatus | "ALL";
@@ -103,12 +106,13 @@ export default function AdminLeaveRequests() {
     const [adminNotes, setAdminNotes] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(true);
     const [processingId, setProcessingId] = useState<string | null>(null);
-    const [error, setError] = useState("");
-    const [message, setMessage] = useState("");
+    const [pendingAction, setPendingAction] = useState<{
+        id: string;
+        action: "APPROVE" | "REJECT";
+    } | null>(null);
 
     const fetchRequests = useCallback(async () => {
         setLoading(true);
-        setError("");
 
         try {
             const query =
@@ -144,10 +148,11 @@ export default function AdminLeaveRequests() {
                     : { ...current, [filter]: clamped };
             });
         } catch (err) {
-            setError(
+            toast.error(
                 err instanceof Error
                     ? err.message
                     : "Could not load leave requests.",
+                { toastId: "leave-requests-load-error" },
             );
         } finally {
             setLoading(false);
@@ -164,15 +169,7 @@ export default function AdminLeaveRequests() {
     ) {
         if (processingId !== null) return;
 
-        const actionLabel = action === "APPROVE" ? "approve" : "reject";
-
-        if (!window.confirm(`Are you sure you want to ${actionLabel} this leave request?`)) {
-            return;
-        }
-
         setProcessingId(leaveRequestId);
-        setError("");
-        setMessage("");
 
         try {
             const response = await fetch("/api/admin/leave-requests", {
@@ -195,7 +192,7 @@ export default function AdminLeaveRequests() {
                 );
             }
 
-            setMessage(
+            toast.success(
                 action === "APPROVE"
                     ? "Leave request approved successfully."
                     : "Leave request rejected successfully.",
@@ -209,7 +206,7 @@ export default function AdminLeaveRequests() {
 
             await fetchRequests();
         } catch (err) {
-            setError(
+            toast.error(
                 err instanceof Error
                     ? err.message
                     : "Could not update leave request.",
@@ -217,6 +214,15 @@ export default function AdminLeaveRequests() {
         } finally {
             setProcessingId(null);
         }
+    }
+
+    async function confirmAction() {
+        if (!pendingAction) return;
+
+        const { id, action } = pendingAction;
+
+        await processRequest(id, action);
+        setPendingAction(null);
     }
 
     const statusStyles: Record<LeaveStatus, string> = {
@@ -305,8 +311,6 @@ export default function AdminLeaveRequests() {
                         type="button"
                         onClick={() => {
                             setFilter(item.value);
-                            setMessage("");
-                            setError("");
                         }}
                         className={`w-full rounded-lg px-4 py-2.5 text-center text-sm font-medium transition sm:w-auto sm:py-2 ${
                             filter === item.value
@@ -378,18 +382,6 @@ export default function AdminLeaveRequests() {
                     <option value="oldest">Oldest to Newest</option>
                 </select>
             </div>
-
-            {message && (
-                <p role="status" className="break-words text-sm text-emerald-400">
-                    {message}
-                </p>
-            )}
-
-            {error && (
-                <p role="alert" className="break-words text-sm text-red-400">
-                    {error}
-                </p>
-            )}
 
             {loading ? (
                 <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 px-4 py-12 text-center text-sm text-zinc-400">
@@ -504,7 +496,7 @@ export default function AdminLeaveRequests() {
                                             <button
                                                 type="button"
                                                 onClick={() =>
-                                                    processRequest(request.id, "APPROVE")
+                                                    setPendingAction({ id: request.id, action: "APPROVE" })
                                                 }
                                                 disabled={processingId !== null}
                                                 className="w-full rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:py-2"
@@ -517,7 +509,7 @@ export default function AdminLeaveRequests() {
                                             <button
                                                 type="button"
                                                 onClick={() =>
-                                                    processRequest(request.id, "REJECT")
+                                                    setPendingAction({ id: request.id, action: "REJECT" })
                                                 }
                                                 disabled={processingId !== null}
                                                 className="w-full rounded-lg border border-red-500/40 px-4 py-2.5 text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:py-2"
@@ -595,6 +587,33 @@ export default function AdminLeaveRequests() {
                     )}
                 </>
             )}
+
+            <ConfirmDialog
+                open={pendingAction !== null}
+                tone={pendingAction?.action === "REJECT" ? "danger" : "success"}
+                title={
+                    pendingAction?.action === "REJECT"
+                        ? "Reject leave request?"
+                        : "Approve leave request?"
+                }
+                message={
+                    <p>
+                        Are you sure you want to{" "}
+                        {pendingAction?.action === "REJECT"
+                            ? "reject"
+                            : "approve"}{" "}
+                        this leave request? The staff member will be notified of
+                        the decision.
+                    </p>
+                }
+                confirmLabel={
+                    pendingAction?.action === "REJECT" ? "Reject" : "Approve"
+                }
+                loadingLabel="Processing..."
+                loading={processingId !== null}
+                onConfirm={confirmAction}
+                onCancel={() => setPendingAction(null)}
+            />
         </section>
     );
 }

@@ -1,11 +1,10 @@
-// hello
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import AdminLeaveRequests from "@/components/admin/AdminLeaveRequests";
 import AdminAttendanceHistory from "@/components/admin/AdminAttendanceHistory";
 import StaffPayrollAmounts from "@/components/admin/StaffPayrollAmounts";
-
 
 interface AttendanceRecord {
     date: string;
@@ -42,6 +41,10 @@ interface AttendanceTimes {
     checkOut: string | null;
 }
 
+type ActiveTab = "attendance" | "history" | "leave" | "salary";
+
+const PAGE_SIZE = 8;
+
 const weekdayOptions = [
     { value: 0, label: "Sunday" },
     { value: 1, label: "Monday" },
@@ -50,6 +53,13 @@ const weekdayOptions = [
     { value: 4, label: "Thursday" },
     { value: 5, label: "Friday" },
     { value: 6, label: "Saturday" },
+];
+
+const tabs: { id: ActiveTab; icon: string; label: string }[] = [
+    { id: "attendance", icon: "▦", label: "Attendance" },
+    { id: "history", icon: "◷", label: "Past History" },
+    { id: "leave", icon: "▤", label: "Leave Requests" },
+    { id: "salary", icon: "₹", label: "Salary" },
 ];
 
 const statusLabels: Record<AttendanceStatus, string> = {
@@ -63,6 +73,19 @@ const statusStyles: Record<AttendanceStatus, string> = {
     ABSENT: "bg-red-500/15 text-red-400 border-red-500/20",
     HALF_DAY: "bg-amber-500/15 text-amber-400 border-amber-500/20",
 };
+
+const legendItems: [string, string, string][] = [
+    ["P", "Present", "bg-emerald-500/15 text-emerald-400"],
+    ["A", "Absent", "bg-red-500/15 text-red-400"],
+    ["PL", "Full day Paid Leave", "bg-sky-500/15 text-sky-300"],
+    ["UL", "Full day Unpaid Leave", "bg-sky-500/15 text-sky-300"],
+    ["½PL", "Half day Paid Leave", "bg-amber-500/15 text-amber-400"],
+    ["½UL", "Half day Unpaid Leave", "bg-amber-500/15 text-amber-400"],
+    ["½PL", "Half day Paid Leave + Present", "bg-emerald-500/15 text-emerald-400"],
+    ["½UL", "Half day Unpaid Leave + Present", "bg-emerald-500/15 text-emerald-400"],
+    ["H", "Holiday", "bg-sky-500/15 text-sky-300"],
+    ["—", "Not marked", "bg-zinc-800 text-zinc-400"],
+];
 
 function formatTime(value: string | null) {
     if (!value) return null;
@@ -98,6 +121,10 @@ export default function AttendanceGrid({
     commonHolidays: CommonHolidays;
     approvedLeaves: ApprovedLeave[];
 }) {
+    /* ------------------------------------------------------------------ */
+    /* State                                                              */
+    /* ------------------------------------------------------------------ */
+
     const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>(
         commonHolidays.weekdays,
     );
@@ -110,11 +137,10 @@ export default function AttendanceGrid({
     const [savingHolidays, setSavingHolidays] = useState(false);
     const [holidayMessage, setHolidayMessage] = useState("");
 
-   const [activeTab, setActiveTab] = useState<
-    "attendance" | "history" | "leave" | "salary"
->("attendance");
+    const [activeTab, setActiveTab] = useState<ActiveTab>("attendance");
 
     const [searchTerm, setSearchTerm] = useState("");
+    const [page, setPage] = useState(1);
 
     const [attendanceByKey, setAttendanceByKey] = useState<
         Record<string, AttendanceStatus>
@@ -129,27 +155,33 @@ export default function AttendanceGrid({
         ),
     );
 
-    const [attendanceTimesByKey] = useState<
-        Record<string, AttendanceTimes>
-    >(() =>
-        Object.fromEntries(
-            staff.flatMap((member) =>
-                member.attendanceRecords.map((record) => [
-                    `${member.id}:${record.date}`,
-                    {
-                        checkIn: record.checkIn,
-                        checkOut: record.checkOut,
-                    },
-                ]),
+    const [attendanceTimesByKey] = useState<Record<string, AttendanceTimes>>(
+        () =>
+            Object.fromEntries(
+                staff.flatMap((member) =>
+                    member.attendanceRecords.map((record) => [
+                        `${member.id}:${record.date}`,
+                        {
+                            checkIn: record.checkIn,
+                            checkOut: record.checkOut,
+                        },
+                    ]),
+                ),
             ),
-        ),
     );
 
-    const approvedLeaveMap = new Map<
-        string,
-        "FULL_DAY" | "HALF_DAY"
-    >();
+    const [savingAttendanceKey, setSavingAttendanceKey] = useState<
+        string | null
+    >(null);
+    const [attendanceMessage, setAttendanceMessage] = useState("");
 
+    const sectionRef = useRef<HTMLDivElement>(null);
+
+    /* ------------------------------------------------------------------ */
+    /* Derived data                                                       */
+    /* ------------------------------------------------------------------ */
+
+    const approvedLeaveMap = new Map<string, "FULL_DAY" | "HALF_DAY">();
     const approvedLeaveTypeMap = new Map<string, string>();
 
     approvedLeaves.forEach((leave) => {
@@ -163,23 +195,13 @@ export default function AttendanceGrid({
         ) {
             const dateKey = current.toISOString().slice(0, 10);
 
-            approvedLeaveMap.set(
-                `${leave.staffId}:${dateKey}`,
-                leave.duration,
-            );
-
+            approvedLeaveMap.set(`${leave.staffId}:${dateKey}`, leave.duration);
             approvedLeaveTypeMap.set(
-    `${leave.staffId}:${dateKey}`,
-    leave.leaveType,
-);
+                `${leave.staffId}:${dateKey}`,
+                leave.leaveType,
+            );
         }
     });
-
-    const [savingAttendanceKey, setSavingAttendanceKey] = useState<
-        string | null
-    >(null);
-
-    const [attendanceMessage, setAttendanceMessage] = useState("");
 
     const todayIST = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Kolkata",
@@ -188,22 +210,38 @@ export default function AttendanceGrid({
         day: "2-digit",
     }).format(new Date());
 
-    const monthLabel = new Date(year, month, 1).toLocaleDateString(
-        "en-IN",
-        { month: "long", year: "numeric" },
+    const monthLabel = new Date(year, month, 1).toLocaleDateString("en-IN", {
+        month: "long",
+        year: "numeric",
+    });
+
+    const filteredStaff = staff
+        .filter((member) => {
+            const search = searchTerm.trim().toLowerCase();
+
+            if (!search) return true;
+
+            return (
+                member.fullName.toLowerCase().includes(search) ||
+                member.employeeId.toLowerCase().includes(search) ||
+                member.designation.toLowerCase().includes(search)
+            );
+        })
+        .sort((a, b) =>
+            a.employeeId.localeCompare(b.employeeId, undefined, {
+                numeric: true,
+                sensitivity: "base",
+            }),
+        );
+
+    const totalPages = Math.max(1, Math.ceil(filteredStaff.length / PAGE_SIZE));
+    const currentPage = Math.min(page, totalPages);
+    const pagedStaff = filteredStaff.slice(
+        (currentPage - 1) * PAGE_SIZE,
+        currentPage * PAGE_SIZE,
     );
 
-    const filteredStaff = staff.filter((member) => {
-        const search = searchTerm.trim().toLowerCase();
-
-        if (!search) return true;
-
-        return (
-            member.fullName.toLowerCase().includes(search) ||
-            member.employeeId.toLowerCase().includes(search) ||
-            member.designation.toLowerCase().includes(search)
-        );
-    });
+    const days = Array.from({ length: daysInMonth }, (_, index) => index + 1);
 
     // Today's summary: count unique staff members, not monthly records.
     const summary = {
@@ -228,6 +266,31 @@ export default function AttendanceGrid({
         }
     }
 
+    /* ------------------------------------------------------------------ */
+    /* Effects                                                            */
+    /* ------------------------------------------------------------------ */
+
+    // Scroll every horizontal scroller so that "today" is visible.
+    useEffect(() => {
+        sectionRef.current
+            ?.querySelectorAll<HTMLElement>("[data-scroller]")
+            .forEach((scroller) => {
+                const today = scroller.querySelector<HTMLElement>("[data-today]");
+                if (!today) return;
+
+                const sticky = scroller.querySelector<HTMLElement>("[data-sticky]");
+
+                scroller.scrollLeft +=
+                    today.getBoundingClientRect().left -
+                    scroller.getBoundingClientRect().left -
+                    (sticky?.offsetWidth ?? 0);
+            });
+    }, [activeTab, currentPage, searchTerm, year, month]);
+
+    /* ------------------------------------------------------------------ */
+    /* Handlers                                                           */
+    /* ------------------------------------------------------------------ */
+
     function toggleWeekday(day: number) {
         setSelectedWeekdays((current) =>
             current.includes(day)
@@ -243,18 +306,14 @@ export default function AttendanceGrid({
             return;
         }
 
-        setHolidayDates((current) =>
-            [...current, newHolidayDate].sort(),
-        );
+        setHolidayDates((current) => [...current, newHolidayDate].sort());
 
         setNewHolidayDate("");
         setHolidayMessage("");
     }
 
     function removeHolidayDate(date: string) {
-        setHolidayDates((current) =>
-            current.filter((item) => item !== date),
-        );
+        setHolidayDates((current) => current.filter((item) => item !== date));
 
         setHolidayMessage("");
     }
@@ -282,12 +341,15 @@ export default function AttendanceGrid({
             }
 
             setHolidayMessage("Holiday settings saved.");
+            toast.success("Holiday settings saved.");
         } catch (error) {
-            setHolidayMessage(
+            const message =
                 error instanceof Error
                     ? error.message
-                    : "Could not save holidays.",
-            );
+                    : "Could not save holidays.";
+
+            setHolidayMessage(message);
+            toast.error(message);
         } finally {
             setSavingHolidays(false);
         }
@@ -340,137 +402,132 @@ export default function AttendanceGrid({
                 [key]: nextStatus,
             }));
         } catch (error) {
-            setAttendanceMessage(
+            const message =
                 error instanceof Error
                     ? error.message
-                    : "Could not save attendance.",
-            );
+                    : "Could not save attendance.";
+
+            setAttendanceMessage(message);
+            toast.error(message);
         } finally {
             setSavingAttendanceKey(null);
         }
     }
 
-   
-function getDayInfo(member: StaffAttendance, day: number) {
-    const date = getDateKey(year, month, day);
-    const key = `${member.id}:${date}`;
+    /* ------------------------------------------------------------------ */
+    /* Per-day display logic                                              */
+    /* ------------------------------------------------------------------ */
 
-    const status = attendanceByKey[key];
-    const times = attendanceTimesByKey[key];
+    function getDayInfo(member: StaffAttendance, day: number) {
+        const date = getDateKey(year, month, day);
+        const key = `${member.id}:${date}`;
 
-    const approvedLeaveDuration = approvedLeaveMap.get(key);
-    const approvedLeaveType = approvedLeaveTypeMap.get(key);
-    const isPaidLeave = approvedLeaveType?.replace("_HALF", "") === "EL";
-    const isApprovedLeave = approvedLeaveDuration !== undefined;
-    const isHalfDayLeave = approvedLeaveDuration === "HALF_DAY";
-    const isHalfDayPresent = isHalfDayLeave && status === "PRESENT";
+        const status = attendanceByKey[key];
+        const times = attendanceTimesByKey[key];
 
-    const isFutureDate = date > todayIST;
-    const isToday = date === todayIST;
+        const approvedLeaveDuration = approvedLeaveMap.get(key);
+        const approvedLeaveType = approvedLeaveTypeMap.get(key);
+        const isPaidLeave = approvedLeaveType?.replace("_HALF", "") === "EL";
+        const isApprovedLeave = approvedLeaveDuration !== undefined;
+        const isHalfDayLeave = approvedLeaveDuration === "HALF_DAY";
+        const isHalfDayPresent = isHalfDayLeave && status === "PRESENT";
 
-    const isHoliday =
-        selectedWeekdays.includes(
-            new Date(year, month, day).getDay(),
-        ) || holidayDates.includes(date);
+        const isFutureDate = date > todayIST;
+        const isToday = date === todayIST;
 
-    // Automatically consider completed working days without
-    // an attendance record as ABSENT.
-    const isAutoAbsent =
-        date < todayIST &&
-        !status &&
-        !isHoliday &&
-        !isApprovedLeave;
+        const isHoliday =
+            selectedWeekdays.includes(new Date(year, month, day).getDay()) ||
+            holidayDates.includes(date);
 
-    const isDisabled =
-        savingAttendanceKey !== null ||
-        isFutureDate ||
-        isApprovedLeave;
+        // Automatically consider completed working days without
+        // an attendance record as ABSENT.
+        const isAutoAbsent =
+            date < todayIST && !status && !isHoliday && !isApprovedLeave;
 
-  const displayLabel = isApprovedLeave
-    ? isHalfDayLeave
-        ? isPaidLeave
-            ? "½PL"
-            : "½UL"
-        : isPaidLeave
-          ? "PL"
-          : "UL"
-    : status
-      ? statusLabels[status]
-      : isHoliday
-        ? "H"
-        : isAutoAbsent
-          ? "A"
-          : "—";
+        const isDisabled =
+            savingAttendanceKey !== null || isFutureDate || isApprovedLeave;
 
-          
-const displayTitle = isApprovedLeave
-    ? isHalfDayLeave
-        ? isHalfDayPresent
-            ? `HALF DAY ${isPaidLeave ? "PAID" : "UNPAID"} LEAVE + PRESENT — Staff checked in`
-            : `HALF DAY ${isPaidLeave ? "PAID" : "UNPAID"} LEAVE — Approved leave`
-        : `FULL DAY ${isPaidLeave ? "PAID" : "UNPAID"} LEAVE — Approved leave`
-    : isFutureDate
-      ? "Future date — Attendance editing disabled"
-      : status
-        ? `${status} — click to change`
-        : isHoliday
-          ? "Holiday — click to mark attendance"
-          : isAutoAbsent
-            ? "ABSENT — No attendance recorded for completed working day"
-            : "Not marked — click to mark Present";
+        const displayLabel = isApprovedLeave
+            ? isHalfDayLeave
+                ? isPaidLeave
+                    ? "½PL"
+                    : "½UL"
+                : isPaidLeave
+                  ? "PL"
+                  : "UL"
+            : status
+              ? statusLabels[status]
+              : isHoliday
+                ? "H"
+                : isAutoAbsent
+                  ? "A"
+                  : "—";
 
-  const markerStyle = isApprovedLeave
-    ? isHalfDayLeave
-        ? isHalfDayPresent
-            ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/20"
-            : "bg-amber-500/15 text-amber-400 border-amber-500/20"
-        : "bg-sky-500/15 text-sky-300 border-sky-500/20"
-    : status
-      ? statusStyles[status]
-      : isHoliday
-        ? "bg-sky-500/10 text-sky-300 border-sky-500/10"
-        : isAutoAbsent
-          ? statusStyles.ABSENT
-          : "bg-zinc-800/60 text-zinc-500 border-zinc-700/40";
+        const displayTitle = isApprovedLeave
+            ? isHalfDayLeave
+                ? isHalfDayPresent
+                    ? `HALF DAY ${isPaidLeave ? "PAID" : "UNPAID"} LEAVE + PRESENT — Staff checked in`
+                    : `HALF DAY ${isPaidLeave ? "PAID" : "UNPAID"} LEAVE — Approved leave`
+                : `FULL DAY ${isPaidLeave ? "PAID" : "UNPAID"} LEAVE — Approved leave`
+            : isFutureDate
+              ? "Future date — Attendance editing disabled"
+              : status
+                ? `${status} — click to change`
+                : isHoliday
+                  ? "Holiday — click to mark attendance"
+                  : isAutoAbsent
+                    ? "ABSENT — No attendance recorded for completed working day"
+                    : "Not marked — click to mark Present";
 
-    const showTimes =
-        !isApprovedLeave &&
-        (status === "PRESENT" || status === "HALF_DAY") &&
-        (times?.checkIn || times?.checkOut);
+        const markerStyle = isApprovedLeave
+            ? isHalfDayLeave
+                ? isHalfDayPresent
+                    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/20"
+                    : "bg-amber-500/15 text-amber-400 border-amber-500/20"
+                : "bg-sky-500/15 text-sky-300 border-sky-500/20"
+            : status
+              ? statusStyles[status]
+              : isHoliday
+                ? "bg-sky-500/10 text-sky-300 border-sky-500/10"
+                : isAutoAbsent
+                  ? statusStyles.ABSENT
+                  : "bg-zinc-800/60 text-zinc-500 border-zinc-700/40";
 
-    const checkInTime = formatTime(times?.checkIn ?? null);
-    const checkOutTime = formatTime(times?.checkOut ?? null);
+        const showTimes =
+            !isApprovedLeave &&
+            (status === "PRESENT" || status === "HALF_DAY") &&
+            (times?.checkIn || times?.checkOut);
 
-    return {
-        date,
-        key,
-        status,
-        isHoliday,
-        isToday,
-        isFutureDate,
-        isDisabled,
-        isApprovedLeave,
-        isHalfDayLeave,
-        isHalfDayPresent,
-        displayLabel,
-        displayTitle,
-        markerStyle,
-        showTimes,
-        checkInTime,
-        checkOutTime,
-    };
-}
+        const checkInTime = formatTime(times?.checkIn ?? null);
+        const checkOutTime = formatTime(times?.checkOut ?? null);
 
+        return {
+            date,
+            key,
+            status,
+            isHoliday,
+            isToday,
+            isFutureDate,
+            isDisabled,
+            isApprovedLeave,
+            isHalfDayLeave,
+            isHalfDayPresent,
+            displayLabel,
+            displayTitle,
+            markerStyle,
+            showTimes,
+            checkInTime,
+            checkOutTime,
+        };
+    }
 
-    function AttendanceMarker({
-        member,
-        day,
+    // Rendered via a plain function call (not as a <Component />) so React
+    // doesn't unmount/remount every marker button on each parent re-render.
+    function renderAttendanceMarker(
+        member: StaffAttendance,
+        day: number,
         compact = false,
-    }: {
-        member: StaffAttendance;
-        day: number;
-        compact?: boolean;
-    }) {
+    ) {
         const info = getDayInfo(member, day);
 
         return (
@@ -522,61 +579,29 @@ const displayTitle = isApprovedLeave
         );
     }
 
+    /* ------------------------------------------------------------------ */
+    /* Render                                                             */
+    /* ------------------------------------------------------------------ */
+
     return (
         <section className="min-w-0 space-y-6">
             {/* Page Tabs */}
             <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800 pb-4">
-                <button
-                    type="button"
-                    onClick={() => setActiveTab("attendance")}
-                    className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition ${
-                        activeTab === "attendance"
-                            ? "bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/10"
-                            : "border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-                    }`}
-                >
-                    <span>▦</span>
-                    Attendance
-                </button>
-
-                <button
-    type="button"
-    onClick={() => setActiveTab("history")}
-    className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition ${
-        activeTab === "history"
-            ? "bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/10"
-            : "border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-    }`}
->
-    <span>◷</span>
-    Past History
-</button>
-
-                <button
-                    type="button"
-                    onClick={() => setActiveTab("leave")}
-                    className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition ${
-                        activeTab === "leave"
-                            ? "bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/10"
-                            : "border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-                    }`}
-                >
-                    <span>▤</span>
-                    Leave Requests
-                </button>
-
-                <button
-    type="button"
-    onClick={() => setActiveTab("salary")}
-    className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition ${
-        activeTab === "salary"
-            ? "bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/10"
-            : "border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-    }`}
->
-    <span>₹</span>
-    Salary
-</button>
+                {tabs.map((tab) => (
+                    <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition ${
+                            activeTab === tab.id
+                                ? "bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/10"
+                                : "border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                        }`}
+                    >
+                        <span>{tab.icon}</span>
+                        {tab.label}
+                    </button>
+                ))}
             </div>
 
             {activeTab === "leave" && <AdminLeaveRequests />}
@@ -718,7 +743,7 @@ const displayTitle = isApprovedLeave
                                     onChange={(event) =>
                                         setNewHolidayDate(event.target.value)
                                     }
-                                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-3 text-sm text-white outline-none transition focus:border-emerald-500"
+                                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-3 text-sm text-white [color-scheme:dark] outline-none transition focus:border-emerald-500"
                                 />
                             </label>
 
@@ -775,10 +800,7 @@ const displayTitle = isApprovedLeave
                             </button>
 
                             {holidayMessage && (
-                                <p
-                                    role="status"
-                                    className="text-sm text-zinc-300"
-                                >
+                                <p role="status" className="text-sm text-zinc-300">
                                     {holidayMessage}
                                 </p>
                             )}
@@ -786,7 +808,10 @@ const displayTitle = isApprovedLeave
                     </div>
 
                     {/* Attendance Section */}
-                    <div className="min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70">
+                    <div
+                        ref={sectionRef}
+                        className="min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70"
+                    >
                         <div className="space-y-4 border-b border-zinc-800 p-4 sm:p-6">
                             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
@@ -817,61 +842,33 @@ const displayTitle = isApprovedLeave
                                     <input
                                         type="search"
                                         value={searchTerm}
-                                        onChange={(event) =>
-                                            setSearchTerm(event.target.value)
-                                        }
+                                        onChange={(event) => {
+                                            setSearchTerm(event.target.value);
+                                            setPage(1);
+                                        }}
                                         placeholder="Search staff or employee ID..."
                                         className="w-full rounded-xl border border-zinc-700 bg-zinc-950 py-3 pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-emerald-500"
                                     />
                                 </div>
                             </div>
 
+                            {/* Legend */}
                             <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-xs text-zinc-400">
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">P</b>
-                                    Present
-                                </span>
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-red-500/15 text-red-400">A</b>
-                                    Absent
-                                </span>
-                                <span className="flex items-center gap-2">
-    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300">PL</b>
-    Full day Paid Leave
-</span>
-<span className="flex items-center gap-2">
-    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300">UL</b>
-    Full day Unpaid Leave
-</span>
-                               <span className="flex items-center gap-2">
-    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">½PL</b>
-    Half day Paid Leave
-</span>
-<span className="flex items-center gap-2">
-    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">½UL</b>
-    Half day Unpaid Leave
-</span>
-<span className="flex items-center gap-2">
-    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">½PL</b>
-    Half day Paid Leave + Present
-</span>
-<span className="flex items-center gap-2">
-    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">½UL</b>
-    Half day Unpaid Leave + Present
-</span>
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300">H</b>
-                                    Holiday
-                                </span>
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-zinc-800 text-zinc-400">—</b>
-                                    Not marked
-                                </span>
+                                {legendItems.map(([mark, label, style]) => (
+                                    <span key={label} className="flex items-center gap-2">
+                                        <b
+                                            className={`flex h-6 min-w-6 items-center justify-center rounded-lg px-1 ${style}`}
+                                        >
+                                            {mark}
+                                        </b>
+                                        {label}
+                                    </span>
+                                ))}
                             </div>
 
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
                                 <span>
-                                    Showing {filteredStaff.length} of {staff.length} staff
+                                    Showing {pagedStaff.length} of {filteredStaff.length} staff
                                 </span>
                                 <span>
                                     {daysInMonth} days in {monthLabel}
@@ -880,8 +877,8 @@ const displayTitle = isApprovedLeave
 
                             {attendanceMessage && (
                                 <p
-                                    role="status"
-                                    className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+                                    role="alert"
+                                    className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300"
                                 >
                                     {attendanceMessage}
                                 </p>
@@ -909,33 +906,37 @@ const displayTitle = isApprovedLeave
                         ) : (
                             <>
                                 {/* Desktop Monthly Table */}
-                                <div className="hidden overflow-x-auto xl:block">
+                                <div
+                                    data-scroller
+                                    className="hidden overflow-x-auto xl:block"
+                                >
                                     <table className="w-full min-w-max border-collapse text-sm">
                                         <thead>
                                             <tr className="bg-zinc-950/80 text-zinc-400">
-                                                <th className="sticky left-0 z-20 min-w-56 border-b border-r border-zinc-800 bg-zinc-950 px-5 py-4 text-left font-semibold">
+                                                <th
+                                                    data-sticky
+                                                    className="sticky left-0 z-20 min-w-56 border-b border-r border-zinc-800 bg-zinc-950 px-5 py-4 text-left font-semibold"
+                                                >
                                                     Employee
                                                 </th>
 
-                                               
-
-                                                {Array.from(
-                                                    { length: daysInMonth },
-                                                    (_, index) => index + 1,
-                                                ).map((day) => {
+                                                {days.map((day) => {
                                                     const date = getDateKey(year, month, day);
-
                                                     const isHoliday =
                                                         selectedWeekdays.includes(
                                                             new Date(year, month, day).getDay(),
                                                         ) || holidayDates.includes(date);
-
                                                     const isToday = date === todayIST;
 
                                                     return (
                                                         <th
                                                             key={day}
-                                                            title={isHoliday ? "Common holiday" : undefined}
+                                                            data-today={isToday || undefined}
+                                                            title={
+                                                                isHoliday
+                                                                    ? "Common holiday"
+                                                                    : undefined
+                                                            }
                                                             className={`min-w-[82px] border-b border-zinc-800 px-2 py-4 text-center ${
                                                                 isToday
                                                                     ? "bg-emerald-950/40 text-emerald-300"
@@ -948,10 +949,13 @@ const displayTitle = isApprovedLeave
                                                                 {day}
                                                             </span>
                                                             <span className="mt-1 block text-[10px] font-medium text-zinc-500">
-                                                                {new Date(year, month, day).toLocaleDateString(
-                                                                    "en-US",
-                                                                    { weekday: "short" },
-                                                                )}
+                                                                {new Date(
+                                                                    year,
+                                                                    month,
+                                                                    day,
+                                                                ).toLocaleDateString("en-US", {
+                                                                    weekday: "short",
+                                                                })}
                                                             </span>
                                                             {isToday && (
                                                                 <span className="mt-1 block text-[9px] font-bold uppercase tracking-wide text-emerald-400">
@@ -965,27 +969,24 @@ const displayTitle = isApprovedLeave
                                         </thead>
 
                                         <tbody>
-                                            {filteredStaff.map((member) => (
+                                            {pagedStaff.map((member) => (
                                                 <tr
                                                     key={member.id}
                                                     className="transition hover:bg-white/[0.02]"
                                                 >
-                                                   <td className="sticky left-0 z-10 min-w-56 border-b border-r border-zinc-800 bg-zinc-950 px-5 py-4">
-    <p className="font-semibold text-zinc-100">
-        {member.fullName}
-    </p>
-    <p className="mt-1 text-xs text-zinc-500">
-        {member.employeeId}
-    </p>
-    <p className="mt-1 text-xs text-zinc-400">
-        {member.designation}
-    </p>
-</td>
+                                                    <td className="sticky left-0 z-10 min-w-56 border-b border-r border-zinc-800 bg-zinc-950 px-5 py-4">
+                                                        <p className="font-semibold text-zinc-100">
+                                                            {member.fullName}
+                                                        </p>
+                                                        <p className="mt-1 text-xs text-zinc-500">
+                                                            {member.employeeId}
+                                                        </p>
+                                                        <p className="mt-1 text-xs text-zinc-400">
+                                                            {member.designation}
+                                                        </p>
+                                                    </td>
 
-                                                    {Array.from(
-                                                        { length: daysInMonth },
-                                                        (_, index) => index + 1,
-                                                    ).map((day) => {
+                                                    {days.map((day) => {
                                                         const info = getDayInfo(member, day);
 
                                                         return (
@@ -999,10 +1000,10 @@ const displayTitle = isApprovedLeave
                                                                           : ""
                                                                 }`}
                                                             >
-                                                                <AttendanceMarker
-                                                                    member={member}
-                                                                    day={day}
-                                                                />
+                                                                {renderAttendanceMarker(
+                                                                    member,
+                                                                    day,
+                                                                )}
                                                             </td>
                                                         );
                                                     })}
@@ -1014,11 +1015,8 @@ const displayTitle = isApprovedLeave
 
                                 {/* Mobile and Tablet Staff Cards */}
                                 <div className="divide-y divide-zinc-800 xl:hidden">
-                                    {filteredStaff.map((member) => (
-                                        <div
-                                            key={member.id}
-                                            className="p-4 sm:p-5"
-                                        >
+                                    {pagedStaff.map((member) => (
+                                        <div key={member.id} className="p-4 sm:p-5">
                                             <div className="mb-4 flex min-w-0 items-center gap-3">
                                                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-sm font-bold text-emerald-400">
                                                     {member.fullName
@@ -1033,26 +1031,27 @@ const displayTitle = isApprovedLeave
                                                     <p className="truncate font-semibold text-white">
                                                         {member.fullName}
                                                     </p>
-                                                   <p className="mt-1 truncate text-xs text-zinc-500">
-    {member.employeeId}
-</p>
-<p className="mt-1 truncate text-xs text-zinc-400">
-    {member.designation}
-</p>
+                                                    <p className="mt-1 truncate text-xs text-zinc-500">
+                                                        {member.employeeId}
+                                                    </p>
+                                                    <p className="mt-1 truncate text-xs text-zinc-400">
+                                                        {member.designation}
+                                                    </p>
                                                 </div>
                                             </div>
 
-                                            <div className="grid grid-cols-4 gap-1 sm:grid-cols-5 md:grid-cols-7">
-                                                {Array.from(
-                                                    { length: daysInMonth },
-                                                    (_, index) => index + 1,
-                                                ).map((day) => {
+                                            <div
+                                                data-scroller
+                                                className="flex gap-1 overflow-x-auto pb-2"
+                                            >
+                                                {days.map((day) => {
                                                     const info = getDayInfo(member, day);
 
                                                     return (
                                                         <div
                                                             key={info.date}
-                                                            className={`min-w-0 rounded-xl border p-1 ${
+                                                            data-today={info.isToday || undefined}
+                                                            className={`w-20 shrink-0 rounded-xl border p-1 ${
                                                                 info.isToday
                                                                     ? "border-emerald-500/30 bg-emerald-500/[0.05]"
                                                                     : info.isHoliday
@@ -1060,19 +1059,21 @@ const displayTitle = isApprovedLeave
                                                                       : "border-zinc-800/70 bg-zinc-950/40"
                                                             }`}
                                                         >
-                                                            <div className={`pb-1 text-center text-[10px] font-semibold ${
-                                                                info.isToday
-                                                                    ? "text-emerald-400"
-                                                                    : "text-zinc-500"
-                                                            }`}>
+                                                            <div
+                                                                className={`pb-1 text-center text-[10px] font-semibold ${
+                                                                    info.isToday
+                                                                        ? "text-emerald-400"
+                                                                        : "text-zinc-500"
+                                                                }`}
+                                                            >
                                                                 {day}
                                                             </div>
 
-                                                            <AttendanceMarker
-                                                                member={member}
-                                                                day={day}
-                                                                compact
-                                                            />
+                                                            {renderAttendanceMarker(
+                                                                member,
+                                                                day,
+                                                                true,
+                                                            )}
                                                         </div>
                                                     );
                                                 })}
@@ -1081,6 +1082,31 @@ const displayTitle = isApprovedLeave
                                     ))}
                                 </div>
                             </>
+                        )}
+
+                        {/* Pagination */}
+                        {totalPages > 1 && (
+                            <div className="flex items-center justify-between gap-3 border-t border-zinc-800 px-4 py-4 text-sm text-zinc-300 sm:px-6">
+                                <button
+                                    type="button"
+                                    onClick={() => setPage(currentPage - 1)}
+                                    disabled={currentPage === 1}
+                                    className="rounded-xl border border-zinc-700 px-4 py-2 hover:bg-zinc-800 disabled:opacity-40"
+                                >
+                                    Previous
+                                </button>
+                                <span>
+                                    Page {currentPage} of {totalPages}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setPage(currentPage + 1)}
+                                    disabled={currentPage === totalPages}
+                                    className="rounded-xl border border-zinc-700 px-4 py-2 hover:bg-zinc-800 disabled:opacity-40"
+                                >
+                                    Next
+                                </button>
+                            </div>
                         )}
 
                         <div className="border-t border-zinc-800 bg-zinc-950/40 px-4 py-4 sm:px-6">

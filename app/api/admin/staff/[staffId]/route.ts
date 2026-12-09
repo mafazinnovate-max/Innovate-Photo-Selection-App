@@ -196,3 +196,66 @@ export async function PATCH(
         );
     }
 }
+
+
+
+export async function DELETE(
+    request: Request,
+    context: RouteContext,
+) {
+    const cookieStore = await cookies();
+    const token = cookieStore.get("auth-token")?.value;
+
+    if (!token) {
+        return NextResponse.json(
+            { error: "Unauthorized" },
+            { status: 401 },
+        );
+    }
+
+    const session = await verifyAuthToken(token);
+
+    if (!session || session.role !== "admin" || !session.studioId) {
+        return NextResponse.json(
+            { error: "Forbidden" },
+            { status: 403 },
+        );
+    }
+
+    const { staffId } = await context.params;
+
+    if (!staffId) {
+        return NextResponse.json(
+            { error: "Staff ID is required." },
+            { status: 400 },
+        );
+    }
+
+    try {
+        const deletedStaff = await prisma.staff.deleteMany({
+            where: {
+                id: staffId,
+                studioId: session.studioId,
+            },
+        });
+
+        if (deletedStaff.count === 0) {
+            return NextResponse.json(
+                { error: "Staff not found." },
+                { status: 404 },
+            );
+        }
+
+        return NextResponse.json({
+            success: true,
+            message: "Staff deleted successfully.",
+        });
+    } catch (error) {
+        console.error("Delete staff error:", error);
+
+        return NextResponse.json(
+            { error: "Unable to delete staff right now." },
+            { status: 500 },
+        );
+    }
+}
