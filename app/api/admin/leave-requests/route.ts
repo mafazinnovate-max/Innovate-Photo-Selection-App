@@ -6,6 +6,20 @@ import { verifyAuthToken } from "@/lib/auth";
 
 const allowedStatuses = ["PENDING", "APPROVED", "REJECTED"] as const;
 
+function getTodayISTDate() {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).formatToParts(new Date());
+
+    const part = (type: string) =>
+        parts.find((item) => item.type === type)?.value;
+
+    return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
 async function getAdminSession() {
     const cookieStore = await cookies();
     const token = cookieStore.get("auth-token")?.value;
@@ -61,7 +75,9 @@ export async function GET(request: Request) {
                         studioId: session.studioId,
                     },
                 },
-                ...(status ? { status: status as (typeof allowedStatuses)[number] } : {}),
+                ...(status
+                    ? { status: status as (typeof allowedStatuses)[number] }
+                    : {}),
             },
             include: {
                 staff: {
@@ -153,29 +169,126 @@ export async function PATCH(request: Request) {
             );
         }
 
-        const updated = await prisma.leaveRequest.updateMany({
+        const requestId = leaveRequestId.trim();
+
+        const existingRequest = await prisma.leaveRequest.findFirst({
             where: {
-                id: leaveRequestId.trim(),
-                status: "PENDING",
+                id: requestId,
                 staff: {
                     is: {
                         studioId: session.studioId,
                     },
                 },
             },
-            data: {
-                status: action === "APPROVE" ? "APPROVED" : "REJECTED",
-                approvedByAdminId: session.adminId,
-                approvedAt: new Date(),
-                adminNote: note,
+            select: {
+                status: true,
+                startDate: true,
             },
         });
+
+        if (!existingRequest) {
+            return NextResponse.json(
+                { error: "Leave request not found." },
+                { status: 404 },
+            );
+        }
+
+        let updated;
+
+        if (action === "APPROVE") {
+            if (existingRequest.status !== "PENDING") {
+                return NextResponse.json(
+                    { error: "Only pending leave requests can be approved." },
+                    { status: 409 },
+                );
+            }
+
+            updated = await prisma.leaveRequest.updateMany({
+                where: {
+                    id: requestId,
+                    status: "PENDING",
+                    staff: {
+                        is: {
+                            studioId: session.studioId,
+                        },
+                    },
+                },
+                data: {
+                    status: "APPROVED",
+                    approvedByAdminId: session.adminId,
+                    approvedAt: new Date(),
+                    adminNote: note,
+                },
+            });
+        } else if (existingRequest.status === "PENDING") {
+            // Keep the existing pending-request rejection behavior.
+            updated = await prisma.leaveRequest.updateMany({
+                where: {
+                    id: requestId,
+                    status: "PENDING",
+                    staff: {
+                        is: {
+                            studioId: session.studioId,
+                        },
+                    },
+                },
+                data: {
+                    status: "REJECTED",
+                    approvedByAdminId: session.adminId,
+                    approvedAt: new Date(),
+                    adminNote: note,
+                },
+            });
+        } else if (existingRequest.status === "APPROVED") {
+            // Approved leave can only be rejected before its start date.
+            const todayIST = getTodayISTDate();
+            const todayDate = new Date(`${todayIST}T00:00:00.000Z`);
+
+            if (existingRequest.startDate <= todayDate) {
+                return NextResponse.json(
+                    {
+                        error:
+                            "Approved leave can only be rejected before its start date.",
+                    },
+                    { status: 409 },
+                );
+            }
+
+            // Preserve the original approval metadata.
+            // The date condition is repeated here to protect against a race.
+            updated = await prisma.leaveRequest.updateMany({
+                where: {
+                    id: requestId,
+                    status: "APPROVED",
+                    startDate: {
+                        gt: todayDate,
+                    },
+                    staff: {
+                        is: {
+                            studioId: session.studioId,
+                        },
+                    },
+                },
+                data: {
+                    status: "REJECTED",
+                    adminNote: note,
+                },
+            });
+        } else {
+            return NextResponse.json(
+                {
+                    error:
+                        "This leave request has already been rejected or processed.",
+                },
+                { status: 409 },
+            );
+        }
 
         if (updated.count === 0) {
             return NextResponse.json(
                 {
                     error:
-                        "Leave request not found, or it has already been processed.",
+                        "Leave request could not be updated. It may have already been processed or its start date may have arrived.",
                 },
                 { status: 409 },
             );
@@ -183,7 +296,7 @@ export async function PATCH(request: Request) {
 
         const leaveRequest = await prisma.leaveRequest.findFirst({
             where: {
-                id: leaveRequestId.trim(),
+                id: requestId,
                 staff: {
                     is: {
                         studioId: session.studioId,

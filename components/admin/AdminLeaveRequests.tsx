@@ -78,6 +78,20 @@ function formatDateTime(value: string) {
     });
 }
 
+function canRejectApprovedLeave(request: LeaveRequest) {
+    const todayIST = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).format(new Date());
+
+    return (
+        request.status === "APPROVED" &&
+        request.startDate.slice(0, 10) > todayIST
+    );
+}
+
 export default function AdminLeaveRequests() {
     const [filter, setFilter] = useState<LeaveFilter>("PENDING");
     const [requests, setRequests] = useState<LeaveRequest[]>([]);
@@ -504,16 +518,37 @@ export default function AdminLeaveRequests() {
                                             </button>
                                         </div>
                                     </div>
-                                ) : request.adminNote ? (
-                                    <div className="mt-4 border-t border-zinc-800 pt-4">
-                                        <p className="text-xs text-zinc-500">
-                                            Admin note
-                                        </p>
-                                        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-300">
-                                            {request.adminNote}
-                                        </p>
-                                    </div>
-                                ) : null}
+                               ) : (
+    <>
+        {request.adminNote && (
+            <div className="mt-4 border-t border-zinc-800 pt-4">
+                <p className="text-xs text-zinc-500">
+                    Admin note
+                </p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-300">
+                    {request.adminNote}
+                </p>
+            </div>
+        )}
+
+        {canRejectApprovedLeave(request) && (
+            <div className="mt-4 border-t border-zinc-800 pt-4">
+                <button
+                    type="button"
+                    onClick={() =>
+                        processRequest(request.id, "REJECT")
+                    }
+                    disabled={processingId !== null}
+                    className="w-full rounded-lg border border-red-500/40 px-4 py-2.5 text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:py-2"
+                >
+                    {processingId === request.id
+                        ? "Processing..."
+                        : "Reject Approved Leave"}
+                </button>
+            </div>
+        )}
+    </>
+)}
                             </article>
                         ))}
                     </div>
