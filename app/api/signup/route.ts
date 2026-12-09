@@ -41,7 +41,7 @@ function getISTWallClockDate(date: Date) {
 function getTrialEndDate(startDate: Date) {
     const endDate = new Date(startDate);
 
-    endDate.setUTCDate(endDate.getUTCDate() + 3);
+    endDate.setUTCDate(endDate.getUTCDate() + 15);
 
     endDate.setUTCHours(0, 0, 0, 0);
 
@@ -224,7 +224,7 @@ export async function POST(req: Request) {
          */
         const now = new Date();
 
-       const trialStartDate = now;
+        const trialStartDate = now;
 
         const trialEndDate =
             getTrialEndDate(trialStartDate);
