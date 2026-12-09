@@ -437,7 +437,7 @@ export default function SignupPage() {
                     <div className="flex w-full max-w-md flex-col lg:max-h-full lg:min-h-0">
                         <div className="mb-3 flex-none text-center sm:mb-4">
                             <div className="mb-2 inline-flex rounded-full border border-[#3a3d44] bg-[#1d1f24] px-3.5 py-1 text-xs font-semibold tracking-wide text-[#ffc93c]">
-                                3-Day Free Trial
+                                15-Day Free Trial
                             </div>
 
                             <h1 className="text-xl font-bold tracking-tight text-[#f5f1e8] sm:text-2xl">
@@ -742,7 +742,7 @@ export default function SignupPage() {
                         </p>
 
                         <p className="mt-1 flex-none text-center text-xs leading-5 text-[#8f9299]">
-                            3 days free · No commitment
+                            15 days free · No commitment
                         </p>
                     </div>
                 </div>

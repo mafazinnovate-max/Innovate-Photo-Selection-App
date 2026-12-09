@@ -24,13 +24,15 @@ const tiers = [
         tier: "Basic",
         number: "01",
         name: "Basic",
-        price: "₹1,999",
+        price: "₹1,499",
         period: "/ month",
         tag: "For studios getting started",
         items: [
-            "3 Events",
-            "3 GB Storage",
-            "2,000 Images per event",
+            "5,000 Images",
+            "Unlimited Events",
+            "Contracts & Quotations",
+            "Basic Profile",
+            // "3 GB Storage",
             "1 Month Plan Duration",
         ],
         cta: "Choose Basic",
@@ -40,13 +42,15 @@ const tiers = [
         tier: "Pro",
         number: "02",
         name: "Pro",
-        price: "₹4,999",
+        price: "₹2,999",
         period: "/ 3 months",
         tag: "For growing photography studios",
         items: [
-            "6 Events",
-            "6 GB Storage",
-            "5,000 Images per event",
+            "15,000 Images",
+            "Unlimited Events",
+            "Contracts & Quotations",
+            "Basic Profile",
+            // "6 GB Storage",
             "3 Months Plan Duration",
         ],
         cta: "Choose Pro",
@@ -56,15 +60,16 @@ const tiers = [
         tier: "Premium",
         number: "03",
         name: "Premium",
-        price: "₹9,999",
+        price: "₹5,499",
         period: "/ 6 months",
         tag: "For established studios",
         items: [
-            "20 Events",
-            "20 GB Storage",
-            "2,000 Images per event",
-            "6 Months Plan Duration",
+            "50,000 Images",
+            "Unlimited Events",
+            "Contracts & Quotations",
             "Premium Profile",
+            // "20 GB Storage",
+            "6 Months Plan Duration",
         ],
         cta: "Choose Premium",
         featured: true,
@@ -258,7 +263,7 @@ export default function BuiltAroundYouSection() {
                                         ₹0
                                     </h3>
                                     <span className="text-xs text-[#F4F1EA]/50">
-                                        / 3 days
+                                        / 15 days
                                     </span>
                                 </div>
 
@@ -267,7 +272,7 @@ export default function BuiltAroundYouSection() {
                                 </p>
 
                                 <div className="mt-5 flex flex-wrap gap-2">
-                                    {["1 Event", "1 GB Storage", "450 Images", "3 Days"].map(
+                                    {["1 Event", "1 GB Storage", "450 Images", "15 Days"].map(
                                         (item) => (
                                             <span
                                                 key={item}
@@ -304,9 +309,9 @@ export default function BuiltAroundYouSection() {
                                     reduceMotion
                                         ? false
                                         : {
-                                              opacity: 0,
-                                              y: 45,
-                                          }
+                                            opacity: 0,
+                                            y: 45,
+                                        }
                                 }
                                 whileInView={{
                                     opacity: 1,
@@ -325,37 +330,34 @@ export default function BuiltAroundYouSection() {
                                     reduceMotion
                                         ? undefined
                                         : {
-                                              y: -8,
-                                              transition: {
-                                                  duration: 0.3,
-                                                  ease,
-                                              },
-                                          }
+                                            y: -8,
+                                            transition: {
+                                                duration: 0.3,
+                                                ease,
+                                            },
+                                        }
                                 }
-                                className={`group relative flex h-full min-h-[470px] flex-col overflow-hidden rounded-2xl p-6 transition-shadow duration-500 sm:p-7 ${
-                                    t.featured
-    ? "z-10 bg-[#FFC93C] text-[#14161A] shadow-[0_24px_60px_rgba(255,201,60,0.12)] hover:shadow-[0_28px_70px_rgba(255,241,234,0.16)] lg:-translate-y-3"
-    : "border border-white/[0.07] bg-[#1E2125] text-[#F4F1EA] shadow-[0_15px_40px_rgba(0,0,0,0.12)] hover:border-[#FFC93C]/30 hover:shadow-[0_22px_50px_rgba(0,0,0,0.2)]"
-                                }`}
+                                className={`group relative flex h-full min-h-[470px] flex-col overflow-hidden rounded-2xl p-6 transition-shadow duration-500 sm:p-7 ${t.featured
+                                    ? "z-10 bg-[#FFC93C] text-[#14161A] shadow-[0_24px_60px_rgba(255,201,60,0.12)] hover:shadow-[0_28px_70px_rgba(255,241,234,0.16)] lg:-translate-y-3"
+                                    : "border border-white/[0.07] bg-[#1E2125] text-[#F4F1EA] shadow-[0_15px_40px_rgba(0,0,0,0.12)] hover:border-[#FFC93C]/30 hover:shadow-[0_22px_50px_rgba(0,0,0,0.2)]"
+                                    }`}
                             >
                                 {/* Top Accent: yellow on dark cards, black on Premium */}
                                 <div
                                     aria-hidden="true"
-                                   className={`absolute left-0 top-0 h-[3px] w-full origin-left scale-x-0 transition-transform duration-500 group-hover:scale-x-100 ${
-    t.featured
-        ? "bg-[#F4F1EA]"
-        : "bg-[#FFC93C]"
-}`}
+                                    className={`absolute left-0 top-0 h-[3px] w-full origin-left scale-x-0 transition-transform duration-500 group-hover:scale-x-100 ${t.featured
+                                        ? "bg-[#F4F1EA]"
+                                        : "bg-[#FFC93C]"
+                                        }`}
                                 />
 
                                 {/* Large Background Number */}
                                 <span
                                     aria-hidden="true"
-                                    className={`pointer-events-none absolute -right-2 top-14 select-none text-[150px] font-semibold leading-none tracking-tighter transition-transform duration-700 group-hover:-translate-y-2 ${
-                                        t.featured
-                                            ? "text-[#14161A]/[0.055]"
-                                            : "text-[#F4F1EA]/[0.035]"
-                                    }`}
+                                    className={`pointer-events-none absolute -right-2 top-14 select-none text-[150px] font-semibold leading-none tracking-tighter transition-transform duration-700 group-hover:-translate-y-2 ${t.featured
+                                        ? "text-[#14161A]/[0.055]"
+                                        : "text-[#F4F1EA]/[0.035]"
+                                        }`}
                                 >
                                     {t.number}
                                 </span>
@@ -364,11 +366,10 @@ export default function BuiltAroundYouSection() {
                                     {/* Plan Label */}
                                     <div className="flex items-center justify-between gap-3">
                                         <span
-                                            className={`text-[10px] font-semibold uppercase tracking-[0.2em] ${
-                                                t.featured
-                                                    ? "text-[#14161A]/60"
-                                                    : "text-[#F4F1EA]/45"
-                                            }`}
+                                            className={`text-[10px] font-semibold uppercase tracking-[0.2em] ${t.featured
+                                                ? "text-[#14161A]/60"
+                                                : "text-[#F4F1EA]/45"
+                                                }`}
                                         >
                                             {t.tier}
                                         </span>
@@ -387,11 +388,10 @@ export default function BuiltAroundYouSection() {
                                         </h3>
 
                                         <p
-                                            className={`mt-3 text-xs ${
-                                                t.featured
-                                                    ? "text-[#14161A]/65"
-                                                    : "text-[#F4F1EA]/50"
-                                            }`}
+                                            className={`mt-3 text-xs ${t.featured
+                                                ? "text-[#14161A]/65"
+                                                : "text-[#F4F1EA]/50"
+                                                }`}
                                         >
                                             {t.tag}
                                         </p>
@@ -401,11 +401,10 @@ export default function BuiltAroundYouSection() {
                                                 {t.price}
                                             </span>
                                             <span
-                                                className={`text-[11px] ${
-                                                    t.featured
-                                                        ? "text-[#14161A]/60"
-                                                        : "text-[#F4F1EA]/45"
-                                                }`}
+                                                className={`text-[11px] ${t.featured
+                                                    ? "text-[#14161A]/60"
+                                                    : "text-[#F4F1EA]/45"
+                                                    }`}
                                             >
                                                 {t.period}
                                             </span>
@@ -414,11 +413,10 @@ export default function BuiltAroundYouSection() {
 
                                     {/* Divider */}
                                     <div
-                                        className={`my-7 h-px w-full ${
-                                            t.featured
-                                                ? "bg-[#14161A]/20"
-                                                : "bg-white/10"
-                                        }`}
+                                        className={`my-7 h-px w-full ${t.featured
+                                            ? "bg-[#14161A]/20"
+                                            : "bg-white/10"
+                                            }`}
                                     />
 
                                     {/* Plan Features */}
@@ -431,9 +429,9 @@ export default function BuiltAroundYouSection() {
                                                         reduceMotion
                                                             ? false
                                                             : {
-                                                                  opacity: 0,
-                                                                  x: -10,
-                                                              }
+                                                                opacity: 0,
+                                                                x: -10,
+                                                            }
                                                     }
                                                     whileInView={{
                                                         opacity: 1,
@@ -447,15 +445,15 @@ export default function BuiltAroundYouSection() {
                                                         duration: reduceMotion
                                                             ? 0
                                                             : isMobile
-                                                              ? 0.25
-                                                              : 0.45,
+                                                                ? 0.25
+                                                                : 0.45,
                                                         delay: reduceMotion
                                                             ? 0
                                                             : isMobile
-                                                              ? i * 0.07 +
+                                                                ? i * 0.07 +
                                                                 0.08 +
                                                                 itemIndex * 0.035
-                                                              : i * 0.14 +
+                                                                : i * 0.14 +
                                                                 0.25 +
                                                                 itemIndex * 0.08,
                                                         ease,
@@ -464,11 +462,10 @@ export default function BuiltAroundYouSection() {
                                                 >
                                                     <span
                                                         aria-hidden="true"
-                                                        className={`mt-[1px] text-sm leading-none ${
-                                                            t.featured
-                                                                ? "text-[#14161A]"
-                                                                : "text-[#FFC93C]"
-                                                        }`}
+                                                        className={`mt-[1px] text-sm leading-none ${t.featured
+                                                            ? "text-[#14161A]"
+                                                            : "text-[#FFC93C]"
+                                                            }`}
                                                     >
                                                         ✓
                                                     </span>
@@ -484,11 +481,10 @@ export default function BuiltAroundYouSection() {
                                     {/* CTA */}
                                     <Link
                                         href="#contact"
-                                        className={`group/cta mt-10 flex items-center justify-between rounded-lg px-5 py-4 text-xs font-semibold transition-all duration-300 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FFC93C] ${
-                                            t.featured
-                                                ? "bg-[#14161A] text-[#F4F1EA] hover:bg-black"
-                                                : "bg-[#2E3136] text-[#F4F1EA] hover:bg-[#383C42]"
-                                        }`}
+                                        className={`group/cta mt-10 flex items-center justify-between rounded-lg px-5 py-4 text-xs font-semibold transition-all duration-300 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FFC93C] ${t.featured
+                                            ? "bg-[#14161A] text-[#F4F1EA] hover:bg-black"
+                                            : "bg-[#2E3136] text-[#F4F1EA] hover:bg-[#383C42]"
+                                            }`}
                                     >
                                         <span>{t.cta}</span>
 
