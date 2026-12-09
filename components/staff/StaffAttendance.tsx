@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "react-toastify";
 
 import {
     StatCard,
@@ -250,7 +251,6 @@ export default function StaffAttendance() {
     const [attendance, setAttendance] = useState<Attendance | null>(null);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
 
     const [selectedMonth, setSelectedMonth] = useState(getCurrentISTMonth());
     const [historyRecords, setHistoryRecords] = useState<HistoryRecord[]>([]);
@@ -269,7 +269,6 @@ export default function StaffAttendance() {
 
     async function loadAttendance() {
         setLoading(true);
-        setError("");
 
         try {
             const response = await fetch("/api/staff/attendance", {
@@ -285,10 +284,11 @@ export default function StaffAttendance() {
 
             setAttendance(data.attendance ?? null);
         } catch (err) {
-            setError(
+            toast.error(
                 err instanceof Error
                     ? err.message
                     : "Unable to load attendance.",
+                { toastId: "staff-attendance-load-error" },
             );
         } finally {
             setLoading(false);
@@ -327,11 +327,13 @@ export default function StaffAttendance() {
                 },
             );
         } catch (err) {
-            setHistoryError(
+            const message =
                 err instanceof Error
                     ? err.message
-                    : "Unable to load attendance history.",
-            );
+                    : "Unable to load attendance history.";
+
+            setHistoryError(message);
+            toast.error(message, { toastId: "staff-history-load-error" });
         } finally {
             setHistoryLoading(false);
         }
@@ -347,7 +349,6 @@ export default function StaffAttendance() {
 
     async function submitAttendance(action: "check-in" | "check-out") {
         setBusy(true);
-        setError("");
 
         try {
             const response = await fetch("/api/staff/attendance", {
@@ -365,9 +366,14 @@ export default function StaffAttendance() {
             }
 
             setAttendance(data.attendance);
+            toast.success(
+                action === "check-in"
+                    ? "Checked in successfully."
+                    : "Checked out successfully.",
+            );
             void loadHistory();
         } catch (err) {
-            setError(
+            toast.error(
                 err instanceof Error
                     ? err.message
                     : "Unable to update attendance.",
@@ -480,11 +486,6 @@ const unpaidLeaveDays = new Set(
                             In {formatTime(attendance.checkIn)} · Out{" "}
                             {formatTime(attendance.checkOut)}
                         </div>
-                    )}
-                    {error && (
-                        <p role="alert" className="mt-2 text-sm text-[var(--sp-r)]">
-                            {error}
-                        </p>
                     )}
                 </div>
 

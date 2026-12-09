@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 
 export default function StaffLogout() {
     const router = useRouter();
@@ -25,7 +26,7 @@ export default function StaffLogout() {
             router.refresh();
         } catch {
             setLoading(false);
-            alert("Unable to logout. Please try again.");
+            toast.error("Unable to logout. Please try again.");
         }
     }
 
