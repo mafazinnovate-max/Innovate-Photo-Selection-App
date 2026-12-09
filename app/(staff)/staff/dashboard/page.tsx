@@ -173,40 +173,80 @@ export default async function StaffDashboardPage() {
         commonHolidays: studio?.commonHolidays ?? [],
         month,
     });
+// Attendance counts for the salary tab.
+const counts = {
+    present: staff.attendanceRecords.filter((r) => r.status === "PRESENT")
+        .length,
+    absent: staff.attendanceRecords.filter((r) => r.status === "ABSENT")
+        .length,
+    paidHalfDay: 0,
+    unpaidHalfDay: 0,
+    paidLeaveDays: 0,
+    unpaidLeaveDays: 0,
+};
 
-    // Attendance counts for the salary tab.
-    const counts = {
-        present: staff.attendanceRecords.filter((r) => r.status === "PRESENT")
-            .length,
-        absent: staff.attendanceRecords.filter((r) => r.status === "ABSENT")
-            .length,
-        halfDay: staff.attendanceRecords.filter((r) => r.status === "HALF_DAY")
-            .length,
-        leaveDays: 0,
-    };
+const attendedDates = new Set(
+    staff.attendanceRecords.map((r) => r.date.toISOString().slice(0, 10)),
+);
 
-    // Approved leave days in this month, excluding days that have an attendance
-    // record (same rule the attendance history uses).
-    const attendedDates = new Set(
-        staff.attendanceRecords.map((r) => r.date.toISOString().slice(0, 10)),
-    );
-    const leaveDates = new Set<string>();
-    const monthEnd = nextMonthStart.getTime() - DAY_MS;
+const approvedLeaveDates = new Set<string>();
+const paidHalfDayDates = new Set<string>();
+const unpaidHalfDayDates = new Set<string>();
+const paidLeaveDates = new Set<string>();
+const unpaidLeaveDates = new Set<string>();
 
-    for (const leave of staff.leaveRequests) {
-        const start = Math.max(leave.startDate.getTime(), monthStart.getTime());
-        const end = Math.min(leave.endDate.getTime(), monthEnd);
+const monthEnd = nextMonthStart.getTime() - DAY_MS;
 
-        for (let t = start; t <= end; t += DAY_MS) {
-            const date = new Date(t).toISOString().slice(0, 10);
+for (const leave of staff.leaveRequests) {
+    const start = Math.max(leave.startDate.getTime(), monthStart.getTime());
+    const end = Math.min(leave.endDate.getTime(), monthEnd);
 
-            if (!attendedDates.has(date)) {
-                leaveDates.add(date);
+    const isPaidLeave =
+        leave.leaveType.replace("_HALF", "") === "EL";
+
+    const isHalfDay = leave.leaveType.endsWith("_HALF");
+
+    for (let t = start; t <= end; t += DAY_MS) {
+        const date = new Date(t).toISOString().slice(0, 10);
+
+        approvedLeaveDates.add(date);
+
+        if (isHalfDay) {
+            if (isPaidLeave) {
+                paidHalfDayDates.add(date);
+                unpaidHalfDayDates.delete(date);
+            } else if (!paidHalfDayDates.has(date)) {
+                unpaidHalfDayDates.add(date);
             }
+
+            continue;
+        }
+
+        if (attendedDates.has(date)) continue;
+
+        if (isPaidLeave) {
+            paidLeaveDates.add(date);
+        } else {
+            unpaidLeaveDates.add(date);
         }
     }
+}
 
-    counts.leaveDays = leaveDates.size;
+// Attendance half-days without approved leave are unpaid.
+for (const record of staff.attendanceRecords) {
+    if (record.status !== "HALF_DAY") continue;
+
+    const date = record.date.toISOString().slice(0, 10);
+
+    if (approvedLeaveDates.has(date)) continue;
+
+    unpaidHalfDayDates.add(date);
+}
+
+counts.paidHalfDay = paidHalfDayDates.size;
+counts.unpaidHalfDay = unpaidHalfDayDates.size;
+counts.paidLeaveDays = paidLeaveDates.size;
+counts.unpaidLeaveDays = unpaidLeaveDates.size;
 
     const monthLabel = new Intl.DateTimeFormat("en-IN", {
         month: "long",
@@ -225,7 +265,7 @@ export default async function StaffDashboardPage() {
             logoZoom={toNumber(studio?.logoZoom)}
             logoPositionX={toNumber(studio?.logoPositionX)}
             logoPositionY={toNumber(studio?.logoPositionY)}
-            greeting={`${getGreetingIST()}, ${firstName}`}
+            greeting={`${getGreetingIST()}, ${firstName} Sir`}
             monthLabel={monthLabel}
             attendance={<StaffAttendance />}
             leave={<StaffLeaveManagement />}

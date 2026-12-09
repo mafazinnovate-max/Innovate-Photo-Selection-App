@@ -6,6 +6,7 @@ import { toast } from "react-toastify";
 type AttendanceRecord = {
     date: string;
     status: "PRESENT" | "ABSENT" | "HALF_DAY" | "LEAVE" | "HOLIDAY";
+    leaveType?: string | null;
     checkIn: string | null;
     checkOut: string | null;
 };
@@ -90,6 +91,38 @@ const statusLabels: Record<AttendanceStatus, string> = {
     LEAVE: "Leave (L)",
     HOLIDAY: "Holiday (H)",
 };
+function getStatusLabel(record: AttendanceRecord) {
+    const leaveType = record.leaveType ?? "";
+    const baseLeaveType = leaveType.replace("_HALF", "");
+    const isHalfDayLeave = leaveType.endsWith("_HALF");
+    const hasPresent = record.status === "PRESENT";
+
+    if (baseLeaveType === "EL") {
+        const label = isHalfDayLeave
+            ? "Half Day Paid Leave"
+            : "Paid Leave";
+
+        return isHalfDayLeave && hasPresent
+            ? `${label} + Present`
+            : label;
+    }
+
+    if (
+        baseLeaveType === "CL" ||
+        baseLeaveType === "SL" ||
+        baseLeaveType === "LWP"
+    ) {
+        const label = isHalfDayLeave
+            ? "Half Day Unpaid Leave"
+            : "Unpaid Leave";
+
+        return isHalfDayLeave && hasPresent
+            ? `${label} + Present`
+            : label;
+    }
+
+    return statusLabels[record.status];
+}
 
 const calendarInputClass =
     "min-w-0 max-w-full w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-sm font-medium text-zinc-900 outline-none [color-scheme:light] focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20";
@@ -687,6 +720,7 @@ export default function AdminAttendanceHistory() {
                                                                                         className={`inline-flex shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold ${statusStyles[record.status]}`}
                                                                                     >
                                                                                         {
+                                                                                           getStatusLabel(record)
                                                                                             statusLabels[
                                                                                                 record
                                                                                                     .status
@@ -773,6 +807,7 @@ export default function AdminAttendanceHistory() {
                                                                                                 className={`inline-flex whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold ${statusStyles[record.status]}`}
                                                                                             >
                                                                                                 {
+                                                                                                   getStatusLabel(record)
                                                                                                     statusLabels[
                                                                                                         record
                                                                                                             .status
@@ -952,6 +987,26 @@ export default function AdminAttendanceHistory() {
                                                                     )}
                                                                 </div>
 
+                                                                    <p className="mt-1 break-words text-xs text-zinc-500">
+                                                                        {member.employeeId}
+                                                                        {member.designation
+                                                                            ? ` · ${member.designation}`
+                                                                            : ""}
+                                                                    </p>
+
+                                                                    {record.status === "LEAVE" ||
+record.leaveType ? (
+    <span
+        className={`mt-2 inline-flex rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+            record.leaveType?.replace("_HALF", "") === "EL"
+                ? "border-emerald-500/20 bg-emerald-500/15 text-emerald-400"
+                : "border-amber-500/20 bg-amber-500/15 text-amber-400"
+        }`}
+    >
+        {getStatusLabel(record)}
+    </span>
+) : null}
+                                                                </div>
                                                                 <p className="mt-1 break-words text-xs text-zinc-500">
                                                                     {
                                                                         member.employeeId

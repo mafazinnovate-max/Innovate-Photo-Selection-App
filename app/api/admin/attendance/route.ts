@@ -94,6 +94,7 @@ export async function GET(request: Request) {
                 fullName: true,
                 designation: true,
                 isActive: true,
+                joiningDate: true,
                 attendanceRecords: {
                     where: {
                         date: {
@@ -159,7 +160,10 @@ export async function GET(request: Request) {
     const holidayWeekdays = new Set(commonHolidays.weekdays);
     const holidayDates = new Set(commonHolidays.dates);
 
-    const approvedLeaveMap = new Map<string, "FULL_DAY" | "HALF_DAY">();
+   const approvedLeaveMap = new Map<
+    string,
+    { duration: "FULL_DAY" | "HALF_DAY"; leaveType: string }
+>();
 
     for (const leave of approvedLeaves) {
         const start = Math.max(
@@ -179,10 +183,12 @@ export async function GET(request: Request) {
         ) {
             const date = new Date(timestamp).toISOString().slice(0, 10);
 
-            approvedLeaveMap.set(
-                `${leave.staffId}:${date}`,
-                leave.leaveType.endsWith("_HALF") ? "HALF_DAY" : "FULL_DAY",
-            );
+           approvedLeaveMap.set(`${leave.staffId}:${date}`, {
+    duration: leave.leaveType.endsWith("_HALF")
+        ? "HALF_DAY"
+        : "FULL_DAY",
+    leaveType: leave.leaveType,
+});
         }
     }
 
@@ -213,15 +219,26 @@ export async function GET(request: Request) {
             const date = `${month}-${String(day).padStart(2, "0")}`;
 const existingRecord = recordsByDate.get(date);
 
-const leaveDuration = approvedLeaveMap.get(
+const approvedLeaveInfo = approvedLeaveMap.get(
     `${member.id}:${date}`,
 );
+
+// Dates before joining should not generate attendance or absence.
+const joiningDate = member.joiningDate.toISOString().slice(0, 10);
+
+if (date < joiningDate && !existingRecord) {
+    continue;
+}
+
+const leaveDuration = approvedLeaveInfo?.duration;
+const leaveType = approvedLeaveInfo?.leaveType ?? null;
 
 // Approved leave takes priority over stored attendance.
 if (leaveDuration === "FULL_DAY") {
     attendanceRecords.push({
         date,
         status: "LEAVE",
+        leaveType,
         checkIn: null,
         checkOut: null,
     });
@@ -232,19 +249,23 @@ if (leaveDuration === "HALF_DAY" && !existingRecord) {
     attendanceRecords.push({
         date,
         status: "HALF_DAY",
+        leaveType,
         checkIn: null,
         checkOut: null,
     });
     continue;
 }
 
-// Preserve existing attendance records.
+// Preserve existing attendance records and half-day leave details.
 if (existingRecord) {
-    attendanceRecords.push(existingRecord);
+    attendanceRecords.push({
+        ...existingRecord,
+        leaveType: leaveDuration === "HALF_DAY" ? leaveType : null,
+    });
     continue;
 }
 
-            const weekday = new Date(
+     const weekday = new Date(
     Date.UTC(year, monthNumber - 1, day),
 ).getUTCDay();
 
