@@ -11,6 +11,7 @@ import Navbar from "@/components/landingpage/Navbar";
 import BuiltAroundYouSection from "@/components/landingpage/BuiltAroundYouSection";
 import FAQCTASection from "@/components/landingpage/FAQCTASection";
 import Footer from "@/components/landingpage/Footer";
+import PicknovateIntro from "@/components/landingpage/PicknovateIntro";
 
 
 const inter = Inter({
@@ -214,7 +215,7 @@ export default async function Home() {
                     __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
                 }}
             />
-            {/* <PicknovateIntro />  */}
+            {/* <PicknovateIntro/>  */}
             <LandingPageSmoothScroll />
             <CursorRibbon />
 
