@@ -46,6 +46,11 @@ function getCurrentISTMonth() {
     return getCurrentISTDate().slice(0, 7);
 }
 
+function getDaysInMonth(monthValue: string) {
+    const [year, month] = monthValue.split("-").map(Number);
+    return new Date(year, month, 0).getDate();
+}
+
 function formatDate(value: string) {
     const [year, month, day] = value.split("-").map(Number);
 
@@ -91,6 +96,7 @@ const statusLabels: Record<AttendanceStatus, string> = {
     LEAVE: "Leave (L)",
     HOLIDAY: "Holiday (H)",
 };
+
 function getStatusLabel(record: AttendanceRecord) {
     const leaveType = record.leaveType ?? "";
     const baseLeaveType = leaveType.replace("_HALF", "");
@@ -266,6 +272,15 @@ export default function AdminAttendanceHistory() {
     const requestMonth =
         activeView === "date" ? selectedDate.slice(0, 7) : selectedMonth;
 
+    const firstDateOfMonth = `${selectedMonth}-01`;
+
+    const lastDateOfMonth = `${selectedMonth}-${String(
+        getDaysInMonth(selectedMonth),
+    ).padStart(2, "0")}`;
+
+    const maxSelectableDate =
+        selectedMonth === currentMonth ? currentDate : lastDateOfMonth;
+
     useEffect(() => {
         const controller = new AbortController();
 
@@ -332,7 +347,8 @@ export default function AdminAttendanceHistory() {
         return () => controller.abort();
     }, [requestMonth]);
 
-    // Sort staff by employee ID (numeric-aware) and each member's records by date.
+    // Sort staff by employee ID (numeric-aware, so 001, 002, 010 stay in order)
+    // and sort each member's records by date.
     const sortedStaff = useMemo(() => {
         return staff
             .map((member) => ({
@@ -420,6 +436,9 @@ export default function AdminAttendanceHistory() {
         HOLIDAY: holidayStaff.length,
     };
 
+    // A group is shown when it has members on the current page, or when it is
+    // completely empty (so "No staff in this category." still appears).
+    // Groups that have staff, but only on other pages, are hidden on this page.
     const dateGroups = (
         [
             {
@@ -453,7 +472,9 @@ export default function AdminAttendanceHistory() {
                 ),
             },
         ] as const
-    ).filter((group) => group.members.length > 0);
+    ).filter(
+        (group) => group.members.length > 0 || groupTotals[group.status] === 0,
+    );
 
     function handleMonthChange(value: string) {
         if (!value) return;
@@ -530,7 +551,7 @@ export default function AdminAttendanceHistory() {
                         </h3>
 
                         <p className="mt-1 text-sm text-zinc-400">
-                            Choose a month to view each staff member's records.
+                            Choose a month to view each staff member&apos;s records.
                         </p>
                     </div>
 
@@ -653,22 +674,14 @@ export default function AdminAttendanceHistory() {
 
                                                         {/* Mobile: record count sits under the name so it never squeezes it */}
                                                         <p className="mt-1.5 text-xs text-zinc-400 sm:hidden">
-                                                            {
-                                                                member
-                                                                    .attendanceRecords
-                                                                    .length
-                                                            }{" "}
+                                                            {member.attendanceRecords.length}{" "}
                                                             records
                                                         </p>
                                                     </div>
 
                                                     <div className="flex shrink-0 items-center gap-3">
                                                         <span className="hidden whitespace-nowrap text-xs text-zinc-400 sm:inline">
-                                                            {
-                                                                member
-                                                                    .attendanceRecords
-                                                                    .length
-                                                            }{" "}
+                                                            {member.attendanceRecords.length}{" "}
                                                             records
                                                         </span>
 
@@ -687,8 +700,7 @@ export default function AdminAttendanceHistory() {
                                                 {/* Accordion Content */}
                                                 {isExpanded && (
                                                     <div className="border-t border-zinc-800">
-                                                        {member
-                                                            .attendanceRecords
+                                                        {member.attendanceRecords
                                                             .length === 0 ? (
                                                             <p className="px-4 py-8 text-center text-sm text-zinc-500">
                                                                 No attendance
@@ -697,16 +709,12 @@ export default function AdminAttendanceHistory() {
                                                             </p>
                                                         ) : (
                                                             <>
-                                                                {/* Mobile: card layout */}
+                                                                {/* Mobile: card layout (every field preserved) */}
                                                                 <div className="space-y-2 p-3 md:hidden">
                                                                     {pagedRecords.map(
-                                                                        (
-                                                                            record,
-                                                                        ) => (
+                                                                        (record) => (
                                                                             <div
-                                                                                key={
-                                                                                    record.date
-                                                                                }
+                                                                                key={record.date}
                                                                                 className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3"
                                                                             >
                                                                                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -719,21 +727,16 @@ export default function AdminAttendanceHistory() {
                                                                                     <span
                                                                                         className={`inline-flex shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold ${statusStyles[record.status]}`}
                                                                                     >
-                                                                                        {
-                                                                                           getStatusLabel(record)
-                                                                                            statusLabels[
-                                                                                                record
-                                                                                                    .status
-                                                                                            ]
-                                                                                        }
+                                                                                        {getStatusLabel(
+                                                                                            record,
+                                                                                        )}
                                                                                     </span>
                                                                                 </div>
 
                                                                                 <div className="mt-3 grid grid-cols-2 gap-3 border-t border-zinc-800 pt-3">
                                                                                     <div className="min-w-0">
                                                                                         <p className="text-[11px] font-medium text-zinc-500">
-                                                                                            Check
-                                                                                            In
+                                                                                            Check In
                                                                                         </p>
 
                                                                                         <p className="mt-0.5 text-sm text-zinc-300">
@@ -745,8 +748,7 @@ export default function AdminAttendanceHistory() {
 
                                                                                     <div className="min-w-0">
                                                                                         <p className="text-[11px] font-medium text-zinc-500">
-                                                                                            Check
-                                                                                            Out
+                                                                                            Check Out
                                                                                         </p>
 
                                                                                         <p className="mt-0.5 text-sm text-zinc-300">
@@ -761,7 +763,7 @@ export default function AdminAttendanceHistory() {
                                                                     )}
                                                                 </div>
 
-                                                                {/* Tablet / Desktop: table */}
+                                                                {/* Tablet / Desktop: table (scrolls inside its own container if needed) */}
                                                                 <div className="hidden max-w-full overflow-x-auto md:block">
                                                                     <table className="w-full min-w-[620px] text-left text-sm">
                                                                         <thead className="bg-zinc-950/50 text-xs text-zinc-500">
@@ -775,26 +777,20 @@ export default function AdminAttendanceHistory() {
                                                                                 </th>
 
                                                                                 <th className="px-4 py-3 font-medium">
-                                                                                    Check
-                                                                                    In
+                                                                                    Check In
                                                                                 </th>
 
                                                                                 <th className="px-4 py-3 font-medium">
-                                                                                    Check
-                                                                                    Out
+                                                                                    Check Out
                                                                                 </th>
                                                                             </tr>
                                                                         </thead>
 
                                                                         <tbody className="divide-y divide-zinc-800">
                                                                             {pagedRecords.map(
-                                                                                (
-                                                                                    record,
-                                                                                ) => (
+                                                                                (record) => (
                                                                                     <tr
-                                                                                        key={
-                                                                                            record.date
-                                                                                        }
+                                                                                        key={record.date}
                                                                                     >
                                                                                         <td className="whitespace-nowrap px-4 py-3 text-zinc-300 sm:px-6">
                                                                                             {formatDate(
@@ -806,13 +802,9 @@ export default function AdminAttendanceHistory() {
                                                                                             <span
                                                                                                 className={`inline-flex whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold ${statusStyles[record.status]}`}
                                                                                             >
-                                                                                                {
-                                                                                                   getStatusLabel(record)
-                                                                                                    statusLabels[
-                                                                                                        record
-                                                                                                            .status
-                                                                                                    ]
-                                                                                                }
+                                                                                                {getStatusLabel(
+                                                                                                    record,
+                                                                                                )}
                                                                                             </span>
                                                                                         </td>
 
@@ -836,9 +828,7 @@ export default function AdminAttendanceHistory() {
 
                                                                 {/* Per-staff records pagination */}
                                                                 <Pagination
-                                                                    page={
-                                                                        recordPage
-                                                                    }
+                                                                    page={recordPage}
                                                                     totalItems={
                                                                         member
                                                                             .attendanceRecords
@@ -847,13 +837,9 @@ export default function AdminAttendanceHistory() {
                                                                     perPage={
                                                                         RECORDS_PER_PAGE
                                                                     }
-                                                                    onChange={(
-                                                                        p,
-                                                                    ) =>
+                                                                    onChange={(p) =>
                                                                         setRecordPages(
-                                                                            (
-                                                                                prev,
-                                                                            ) => ({
+                                                                            (prev) => ({
                                                                                 ...prev,
                                                                                 [member.id]:
                                                                                     p,
@@ -877,7 +863,7 @@ export default function AdminAttendanceHistory() {
                     {/* DATE-WISE SUMMARY */}
                     {activeView === "date" && (
                         <div className="min-w-0 space-y-5">
-                            {/* Date Picker */}
+                            {/* Date Picker - No separate month selector */}
                             <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-6">
                                 <label
                                     htmlFor="attendance-history-date"
@@ -902,7 +888,7 @@ export default function AdminAttendanceHistory() {
                                 </p>
                             </div>
 
-                            {/* Summary Counts */}
+                            {/* Summary Counts: three compact columns on every screen size */}
                             <div className="grid grid-cols-3 gap-2 sm:gap-3">
                                 <div className="min-w-0 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3 sm:p-5">
                                     <p className="truncate text-xs font-medium text-emerald-400 sm:text-sm">
@@ -965,27 +951,30 @@ export default function AdminAttendanceHistory() {
                                                 </span>
                                             </div>
 
-                                            <div className="divide-y divide-zinc-800">
-                                                {group.members.map(
-                                                    ({ member, record }) => (
-                                                        <div
-                                                            key={member.id}
-                                                            className="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6"
-                                                        >
-                                                            <div className="min-w-0 sm:flex-1">
-                                                                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                                                                    <p className="min-w-0 break-words font-medium text-white">
-                                                                        {
-                                                                            member.fullName
-                                                                        }
-                                                                    </p>
+                                            {group.members.length === 0 ? (
+                                                <p className="px-4 py-5 text-sm text-zinc-500 sm:px-6">
+                                                    No staff in this category.
+                                                </p>
+                                            ) : (
+                                                <div className="divide-y divide-zinc-800">
+                                                    {group.members.map(
+                                                        ({ member, record }) => (
+                                                            <div
+                                                                key={member.id}
+                                                                className="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6"
+                                                            >
+                                                                <div className="min-w-0 sm:flex-1">
+                                                                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                                                        <p className="min-w-0 break-words font-medium text-white">
+                                                                            {member.fullName}
+                                                                        </p>
 
-                                                                    {!member.isActive && (
-                                                                        <span className="shrink-0 rounded-lg border border-zinc-700 px-2 py-0.5 text-[10px] text-zinc-400">
-                                                                            Inactive
-                                                                        </span>
-                                                                    )}
-                                                                </div>
+                                                                        {!member.isActive && (
+                                                                            <span className="shrink-0 rounded-lg border border-zinc-700 px-2 py-0.5 text-[10px] text-zinc-400">
+                                                                                Inactive
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
 
                                                                     <p className="mt-1 break-words text-xs text-zinc-500">
                                                                         {member.employeeId}
@@ -994,48 +983,47 @@ export default function AdminAttendanceHistory() {
                                                                             : ""}
                                                                     </p>
 
-                                                                    {record.status === "LEAVE" ||
-record.leaveType ? (
-    <span
-        className={`mt-2 inline-flex rounded-lg border px-2.5 py-1 text-xs font-semibold ${
-            record.leaveType?.replace("_HALF", "") === "EL"
-                ? "border-emerald-500/20 bg-emerald-500/15 text-emerald-400"
-                : "border-amber-500/20 bg-amber-500/15 text-amber-400"
-        }`}
-    >
-        {getStatusLabel(record)}
-    </span>
-) : null}
+                                                                    {record.status ===
+                                                                        "LEAVE" ||
+                                                                    record.leaveType ? (
+                                                                        <span
+                                                                            className={`mt-2 inline-flex rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                                                                                record.leaveType?.replace(
+                                                                                    "_HALF",
+                                                                                    "",
+                                                                                ) ===
+                                                                                "EL"
+                                                                                    ? "border-emerald-500/20 bg-emerald-500/15 text-emerald-400"
+                                                                                    : "border-amber-500/20 bg-amber-500/15 text-amber-400"
+                                                                            }`}
+                                                                        >
+                                                                            {getStatusLabel(
+                                                                                record,
+                                                                            )}
+                                                                        </span>
+                                                                    ) : null}
                                                                 </div>
-                                                                <p className="mt-1 break-words text-xs text-zinc-500">
-                                                                    {
-                                                                        member.employeeId
-                                                                    }
-                                                                    {member.designation
-                                                                        ? ` · ${member.designation}`
-                                                                        : ""}
-                                                                </p>
-                                                            </div>
 
-                                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-left text-xs text-zinc-400 sm:block sm:shrink-0 sm:text-right">
-                                                                <p className="whitespace-nowrap">
-                                                                    In:{" "}
-                                                                    {formatTime(
-                                                                        record.checkIn,
-                                                                    )}
-                                                                </p>
+                                                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-left text-xs text-zinc-400 sm:block sm:shrink-0 sm:text-right">
+                                                                    <p className="whitespace-nowrap">
+                                                                        In:{" "}
+                                                                        {formatTime(
+                                                                            record.checkIn,
+                                                                        )}
+                                                                    </p>
 
-                                                                <p className="whitespace-nowrap sm:mt-1">
-                                                                    Out:{" "}
-                                                                    {formatTime(
-                                                                        record.checkOut,
-                                                                    )}
-                                                                </p>
+                                                                    <p className="whitespace-nowrap sm:mt-1">
+                                                                        Out:{" "}
+                                                                        {formatTime(
+                                                                            record.checkOut,
+                                                                        )}
+                                                                    </p>
+                                                                </div>
                                                             </div>
-                                                        </div>
-                                                    ),
-                                                )}
-                                            </div>
+                                                        ),
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
                                     ))}
                                 </div>
