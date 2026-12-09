@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "react-toastify";
 
 import { btnPrimary, card, display, field, label } from "./ui";
 
@@ -99,8 +100,6 @@ export default function StaffProfile({
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
 
     const initials = fullName
         .split(" ")
@@ -120,45 +119,40 @@ export default function StaffProfile({
         },
     ];
 
-    function clearMessages() {
-        setError("");
-        setSuccess("");
-    }
-
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
         if (busy) return;
 
-        clearMessages();
+        toast.dismiss();
 
         if (!currentPassword || !newPassword || !confirmPassword) {
-            setError("Please fill in all password fields.");
+            toast.error("Please fill in all password fields.");
             return;
         }
 
         if (newPassword.length < 8) {
-            setError("New password must be at least 8 characters.");
+            toast.error("New password must be at least 8 characters.");
             return;
         }
 
         if (!/[A-Z]/.test(newPassword)) {
-            setError("New password must contain at least one uppercase letter.");
+            toast.error("New password must contain at least one uppercase letter.");
             return;
         }
 
         if (!/[^A-Za-z0-9]/.test(newPassword)) {
-            setError("New password must contain at least one special character.");
+            toast.error("New password must contain at least one special character.");
             return;
         }
 
         if (newPassword !== confirmPassword) {
-            setError("New password and confirmation do not match.");
+            toast.error("New password and confirmation do not match.");
             return;
         }
 
         if (newPassword === currentPassword) {
-            setError("New password must be different from the current one.");
+            toast.error("New password must be different from the current one.");
             return;
         }
 
@@ -188,9 +182,9 @@ export default function StaffProfile({
             setCurrentPassword("");
             setNewPassword("");
             setConfirmPassword("");
-            setSuccess("Password changed successfully.");
+            toast.success("Password changed successfully.");
         } catch (err) {
-            setError(
+            toast.error(
                 err instanceof Error ? err.message : "Unable to change password.",
             );
         } finally {
@@ -251,7 +245,6 @@ export default function StaffProfile({
                         value={currentPassword}
                         onChange={(value) => {
                             setCurrentPassword(value);
-                            clearMessages();
                         }}
                         placeholder="Enter current password"
                         autoComplete="current-password"
@@ -264,7 +257,6 @@ export default function StaffProfile({
                         value={newPassword}
                         onChange={(value) => {
                             setNewPassword(value);
-                            clearMessages();
                         }}
                         placeholder="Minimum 8 characters"
                         autoComplete="new-password"
@@ -277,7 +269,6 @@ export default function StaffProfile({
                         value={confirmPassword}
                         onChange={(value) => {
                             setConfirmPassword(value);
-                            clearMessages();
                         }}
                         placeholder="Re-enter new password"
                         autoComplete="new-password"
@@ -296,19 +287,6 @@ export default function StaffProfile({
                     >
                         {busy ? "Changing…" : "Change password"}
                     </button>
-
-                    <div className="min-h-[18px] text-[13px]" aria-live="polite">
-                        {success && (
-                            <p role="status" className="text-[var(--sp-g)]">
-                                {success}
-                            </p>
-                        )}
-                        {error && (
-                            <p role="alert" className="text-[var(--sp-r)]">
-                                {error}
-                            </p>
-                        )}
-                    </div>
                 </form>
             </div>
         </div>

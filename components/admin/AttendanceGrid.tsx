@@ -1,7 +1,8 @@
 // hello
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import AdminLeaveRequests from "@/components/admin/AdminLeaveRequests";
 import AdminAttendanceHistory from "@/components/admin/AdminAttendanceHistory";
 import StaffPayrollAmounts from "@/components/admin/StaffPayrollAmounts";
@@ -107,7 +108,6 @@ export default function AttendanceGrid({
 
     const [newHolidayDate, setNewHolidayDate] = useState("");
     const [savingHolidays, setSavingHolidays] = useState(false);
-    const [holidayMessage, setHolidayMessage] = useState("");
 
    const [activeTab, setActiveTab] = useState<
     "attendance" | "history" | "leave" | "salary"
@@ -171,7 +171,6 @@ export default function AttendanceGrid({
         string | null
     >(null);
 
-    const [attendanceMessage, setAttendanceMessage] = useState("");
 
     const todayIST = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Kolkata",
@@ -185,17 +184,51 @@ export default function AttendanceGrid({
         { month: "long", year: "numeric" },
     );
 
-    const filteredStaff = staff.filter((member) => {
-        const search = searchTerm.trim().toLowerCase();
+    const filteredStaff = staff
+        .filter((member) => {
+            const search = searchTerm.trim().toLowerCase();
 
-        if (!search) return true;
+            if (!search) return true;
 
-        return (
-            member.fullName.toLowerCase().includes(search) ||
-            member.employeeId.toLowerCase().includes(search) ||
-            member.designation.toLowerCase().includes(search)
+            return (
+                member.fullName.toLowerCase().includes(search) ||
+                member.employeeId.toLowerCase().includes(search) ||
+                member.designation.toLowerCase().includes(search)
+            );
+        })
+        .sort((a, b) =>
+            a.employeeId.localeCompare(b.employeeId, undefined, {
+                numeric: true,
+                sensitivity: "base",
+            })
         );
-    });
+
+    const PAGE_SIZE = 8;
+    const [page, setPage] = useState(1);
+    const totalPages = Math.max(1, Math.ceil(filteredStaff.length / PAGE_SIZE));
+    const currentPage = Math.min(page, totalPages);
+    const pagedStaff = filteredStaff.slice(
+        (currentPage - 1) * PAGE_SIZE,
+        currentPage * PAGE_SIZE,
+    );
+
+    const sectionRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        sectionRef.current
+            ?.querySelectorAll<HTMLElement>("[data-scroller]")
+            .forEach((scroller) => {
+                const today = scroller.querySelector<HTMLElement>("[data-today]");
+                if (!today) return;
+
+                const sticky = scroller.querySelector<HTMLElement>("[data-sticky]");
+
+                scroller.scrollLeft +=
+                    today.getBoundingClientRect().left -
+                    scroller.getBoundingClientRect().left -
+                    (sticky?.offsetWidth ?? 0);
+            });
+    }, [activeTab, currentPage, searchTerm, year, month]);
 
     // Today's summary: count unique staff members, not monthly records.
     const summary = {
@@ -226,8 +259,6 @@ export default function AttendanceGrid({
                 ? current.filter((item) => item !== day)
                 : [...current, day].sort((a, b) => a - b),
         );
-
-        setHolidayMessage("");
     }
 
     function addHolidayDate() {
@@ -240,20 +271,16 @@ export default function AttendanceGrid({
         );
 
         setNewHolidayDate("");
-        setHolidayMessage("");
     }
 
     function removeHolidayDate(date: string) {
         setHolidayDates((current) =>
             current.filter((item) => item !== date),
         );
-
-        setHolidayMessage("");
     }
 
     async function saveHolidays() {
         setSavingHolidays(true);
-        setHolidayMessage("");
 
         try {
             const response = await fetch("/api/admin/attendance/holidays", {
@@ -273,9 +300,9 @@ export default function AttendanceGrid({
                 throw new Error(result.error || "Could not save holidays.");
             }
 
-            setHolidayMessage("Holiday settings saved.");
+            toast.success("Holiday settings saved.");
         } catch (error) {
-            setHolidayMessage(
+            toast.error(
                 error instanceof Error
                     ? error.message
                     : "Could not save holidays.",
@@ -306,7 +333,6 @@ export default function AttendanceGrid({
                   : "PRESENT";
 
         setSavingAttendanceKey(key);
-        setAttendanceMessage("");
 
         try {
             const response = await fetch("/api/admin/attendance", {
@@ -332,7 +358,7 @@ export default function AttendanceGrid({
                 [key]: nextStatus,
             }));
         } catch (error) {
-            setAttendanceMessage(
+            toast.error(
                 error instanceof Error
                     ? error.message
                     : "Could not save attendance.",
@@ -703,8 +729,7 @@ function getDayInfo(member: StaffAttendance, day: number) {
                                     onChange={(event) =>
                                         setNewHolidayDate(event.target.value)
                                     }
-                                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-3 text-sm text-white outline-none transition focus:border-emerald-500"
-                                />
+                                        className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-3 text-sm text-white [color-scheme:dark] outline-none transition focus:border-emerald-500"                                />
                             </label>
 
                             <button
@@ -758,28 +783,17 @@ function getDayInfo(member: StaffAttendance, day: number) {
                             >
                                 {savingHolidays ? "Saving..." : "Save holidays"}
                             </button>
-
-                            {holidayMessage && (
-                                <p
-                                    role="status"
-                                    className="text-sm text-zinc-300"
-                                >
-                                    {holidayMessage}
-                                </p>
-                            )}
                         </div>
                     </div>
 
-                    {/* Attendance Section */}
-                    <div className="min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70">
+                                        {/* Attendance Section */}
+                    <div ref={sectionRef} className="min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70">
                         <div className="space-y-4 border-b border-zinc-800 p-4 sm:p-6">
                             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
                                     <div className="flex items-center gap-3">
                                         <span className="text-xl text-emerald-400">●</span>
-                                        <h3 className="text-lg font-bold text-white">
-                                            Monthly Attendance
-                                        </h3>
+                                        <h3 className="text-lg font-bold text-white">Monthly Attendance</h3>
                                     </div>
                                     <p className="mt-1 text-sm text-zinc-400">
                                         {monthLabel} · {staff.length} active staff
@@ -802,9 +816,10 @@ function getDayInfo(member: StaffAttendance, day: number) {
                                     <input
                                         type="search"
                                         value={searchTerm}
-                                        onChange={(event) =>
-                                            setSearchTerm(event.target.value)
-                                        }
+                                        onChange={(event) => {
+                                            setSearchTerm(event.target.value);
+                                            setPage(1);
+                                        }}
                                         placeholder="Search staff or employee ID..."
                                         className="w-full rounded-xl border border-zinc-700 bg-zinc-950 py-3 pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-500 focus:border-emerald-500"
                                     />
@@ -812,102 +827,60 @@ function getDayInfo(member: StaffAttendance, day: number) {
                             </div>
 
                             <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-xs text-zinc-400">
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">P</b>
-                                    Present
-                                </span>
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-red-500/15 text-red-400">A</b>
-                                    Absent
-                                </span>
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300">L</b>
-                                    Full day leave
-                                </span>
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">½</b>
-                                    Half day leave
-                                </span>
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">½</b>
-                                    Half day leave + Present
-                                </span>
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-500/15 text-sky-300">H</b>
-                                    Holiday
-                                </span>
-                                <span className="flex items-center gap-2">
-                                    <b className="flex h-6 w-6 items-center justify-center rounded-lg bg-zinc-800 text-zinc-400">—</b>
-                                    Not marked
-                                </span>
+                                {[
+                                    ["P", "Present", "bg-emerald-500/15 text-emerald-400"],
+                                    ["A", "Absent", "bg-red-500/15 text-red-400"],
+                                    ["L", "Full day leave", "bg-sky-500/15 text-sky-300"],
+                                    ["½", "Half day leave", "bg-amber-500/15 text-amber-400"],
+                                    ["½", "Half day leave + Present", "bg-emerald-500/15 text-emerald-400"],
+                                    ["H", "Holiday", "bg-sky-500/15 text-sky-300"],
+                                    ["—", "Not marked", "bg-zinc-800 text-zinc-400"],
+                                ].map(([mark, label, style]) => (
+                                    <span key={label} className="flex items-center gap-2">
+                                        <b className={`flex h-6 w-6 items-center justify-center rounded-lg ${style}`}>{mark}</b>
+                                        {label}
+                                    </span>
+                                ))}
                             </div>
 
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
-                                <span>
-                                    Showing {filteredStaff.length} of {staff.length} staff
-                                </span>
-                                <span>
-                                    {daysInMonth} days in {monthLabel}
-                                </span>
+                                <span>Showing {pagedStaff.length} of {staff.length} staff</span>
+                                <span>{daysInMonth} days in {monthLabel}</span>
                             </div>
-
-                            {attendanceMessage && (
-                                <p
-                                    role="status"
-                                    className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400"
-                                >
-                                    {attendanceMessage}
-                                </p>
-                            )}
                         </div>
 
                         {staff.length === 0 ? (
                             <div className="py-16 text-center">
-                                <p className="font-medium text-zinc-300">
-                                    No active staff found.
-                                </p>
-                                <p className="mt-1 text-sm text-zinc-500">
-                                    Active staff members will appear here.
-                                </p>
+                                <p className="font-medium text-zinc-300">No active staff found.</p>
+                                <p className="mt-1 text-sm text-zinc-500">Active staff members will appear here.</p>
                             </div>
                         ) : filteredStaff.length === 0 ? (
                             <div className="py-16 text-center">
-                                <p className="font-medium text-zinc-300">
-                                    No matching staff found.
-                                </p>
-                                <p className="mt-1 text-sm text-zinc-500">
-                                    Try another name or employee ID.
-                                </p>
+                                <p className="font-medium text-zinc-300">No matching staff found.</p>
+                                <p className="mt-1 text-sm text-zinc-500">Try another name or employee ID.</p>
                             </div>
                         ) : (
                             <>
                                 {/* Desktop Monthly Table */}
-                                <div className="hidden overflow-x-auto xl:block">
+                                <div data-scroller className="hidden overflow-x-auto xl:block">
                                     <table className="w-full min-w-max border-collapse text-sm">
                                         <thead>
                                             <tr className="bg-zinc-950/80 text-zinc-400">
-                                                <th className="sticky left-0 z-20 min-w-56 border-b border-r border-zinc-800 bg-zinc-950 px-5 py-4 text-left font-semibold">
+                                                <th data-sticky className="sticky left-0 z-20 min-w-56 border-b border-r border-zinc-800 bg-zinc-950 px-5 py-4 text-left font-semibold">
                                                     Employee
                                                 </th>
 
-                                               
-
-                                                {Array.from(
-                                                    { length: daysInMonth },
-                                                    (_, index) => index + 1,
-                                                ).map((day) => {
+                                                {Array.from({ length: daysInMonth }, (_, index) => index + 1).map((day) => {
                                                     const date = getDateKey(year, month, day);
-
                                                     const isHoliday =
-                                                        selectedWeekdays.includes(
-                                                            new Date(year, month, day).getDay(),
-                                                        ) || holidayDates.includes(date);
-
+                                                        selectedWeekdays.includes(new Date(year, month, day).getDay()) ||
+                                                        holidayDates.includes(date);
                                                     const isToday = date === todayIST;
 
                                                     return (
                                                         <th
                                                             key={day}
+                                                            data-today={isToday || undefined}
                                                             title={isHoliday ? "Common holiday" : undefined}
                                                             className={`min-w-[82px] border-b border-zinc-800 px-2 py-4 text-center ${
                                                                 isToday
@@ -917,14 +890,9 @@ function getDayInfo(member: StaffAttendance, day: number) {
                                                                       : ""
                                                             }`}
                                                         >
-                                                            <span className="block text-sm font-bold">
-                                                                {day}
-                                                            </span>
+                                                            <span className="block text-sm font-bold">{day}</span>
                                                             <span className="mt-1 block text-[10px] font-medium text-zinc-500">
-                                                                {new Date(year, month, day).toLocaleDateString(
-                                                                    "en-US",
-                                                                    { weekday: "short" },
-                                                                )}
+                                                                {new Date(year, month, day).toLocaleDateString("en-US", { weekday: "short" })}
                                                             </span>
                                                             {isToday && (
                                                                 <span className="mt-1 block text-[9px] font-bold uppercase tracking-wide text-emerald-400">
@@ -938,27 +906,15 @@ function getDayInfo(member: StaffAttendance, day: number) {
                                         </thead>
 
                                         <tbody>
-                                            {filteredStaff.map((member) => (
-                                                <tr
-                                                    key={member.id}
-                                                    className="transition hover:bg-white/[0.02]"
-                                                >
-                                                   <td className="sticky left-0 z-10 min-w-56 border-b border-r border-zinc-800 bg-zinc-950 px-5 py-4">
-    <p className="font-semibold text-zinc-100">
-        {member.fullName}
-    </p>
-    <p className="mt-1 text-xs text-zinc-500">
-        {member.employeeId}
-    </p>
-    <p className="mt-1 text-xs text-zinc-400">
-        {member.designation}
-    </p>
-</td>
+                                            {pagedStaff.map((member) => (
+                                                <tr key={member.id} className="transition hover:bg-white/[0.02]">
+                                                    <td className="sticky left-0 z-10 min-w-56 border-b border-r border-zinc-800 bg-zinc-950 px-5 py-4">
+                                                        <p className="font-semibold text-zinc-100">{member.fullName}</p>
+                                                        <p className="mt-1 text-xs text-zinc-500">{member.employeeId}</p>
+                                                        <p className="mt-1 text-xs text-zinc-400">{member.designation}</p>
+                                                    </td>
 
-                                                    {Array.from(
-                                                        { length: daysInMonth },
-                                                        (_, index) => index + 1,
-                                                    ).map((day) => {
+                                                    {Array.from({ length: daysInMonth }, (_, index) => index + 1).map((day) => {
                                                         const info = getDayInfo(member, day);
 
                                                         return (
@@ -972,10 +928,7 @@ function getDayInfo(member: StaffAttendance, day: number) {
                                                                           : ""
                                                                 }`}
                                                             >
-                                                                <AttendanceMarker
-                                                                    member={member}
-                                                                    day={day}
-                                                                />
+                                                                <AttendanceMarker member={member} day={day} />
                                                             </td>
                                                         );
                                                     })}
@@ -987,11 +940,8 @@ function getDayInfo(member: StaffAttendance, day: number) {
 
                                 {/* Mobile and Tablet Staff Cards */}
                                 <div className="divide-y divide-zinc-800 xl:hidden">
-                                    {filteredStaff.map((member) => (
-                                        <div
-                                            key={member.id}
-                                            className="p-4 sm:p-5"
-                                        >
+                                    {pagedStaff.map((member) => (
+                                        <div key={member.id} className="p-4 sm:p-5">
                                             <div className="mb-4 flex min-w-0 items-center gap-3">
                                                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-sm font-bold text-emerald-400">
                                                     {member.fullName
@@ -1003,29 +953,21 @@ function getDayInfo(member: StaffAttendance, day: number) {
                                                 </div>
 
                                                 <div className="min-w-0">
-                                                    <p className="truncate font-semibold text-white">
-                                                        {member.fullName}
-                                                    </p>
-                                                   <p className="mt-1 truncate text-xs text-zinc-500">
-    {member.employeeId}
-</p>
-<p className="mt-1 truncate text-xs text-zinc-400">
-    {member.designation}
-</p>
+                                                    <p className="truncate font-semibold text-white">{member.fullName}</p>
+                                                    <p className="mt-1 truncate text-xs text-zinc-500">{member.employeeId}</p>
+                                                    <p className="mt-1 truncate text-xs text-zinc-400">{member.designation}</p>
                                                 </div>
                                             </div>
 
-                                            <div className="grid grid-cols-4 gap-1 sm:grid-cols-5 md:grid-cols-7">
-                                                {Array.from(
-                                                    { length: daysInMonth },
-                                                    (_, index) => index + 1,
-                                                ).map((day) => {
+                                            <div data-scroller className="flex gap-1 overflow-x-auto pb-2">
+                                                {Array.from({ length: daysInMonth }, (_, index) => index + 1).map((day) => {
                                                     const info = getDayInfo(member, day);
 
                                                     return (
                                                         <div
                                                             key={info.date}
-                                                            className={`min-w-0 rounded-xl border p-1 ${
+                                                            data-today={info.isToday || undefined}
+                                                            className={`w-20 shrink-0 rounded-xl border p-1 ${
                                                                 info.isToday
                                                                     ? "border-emerald-500/30 bg-emerald-500/[0.05]"
                                                                     : info.isHoliday
@@ -1033,19 +975,15 @@ function getDayInfo(member: StaffAttendance, day: number) {
                                                                       : "border-zinc-800/70 bg-zinc-950/40"
                                                             }`}
                                                         >
-                                                            <div className={`pb-1 text-center text-[10px] font-semibold ${
-                                                                info.isToday
-                                                                    ? "text-emerald-400"
-                                                                    : "text-zinc-500"
-                                                            }`}>
+                                                            <div
+                                                                className={`pb-1 text-center text-[10px] font-semibold ${
+                                                                    info.isToday ? "text-emerald-400" : "text-zinc-500"
+                                                                }`}
+                                                            >
                                                                 {day}
                                                             </div>
 
-                                                            <AttendanceMarker
-                                                                member={member}
-                                                                day={day}
-                                                                compact
-                                                            />
+                                                            <AttendanceMarker member={member} day={day} compact />
                                                         </div>
                                                     );
                                                 })}
@@ -1054,6 +992,28 @@ function getDayInfo(member: StaffAttendance, day: number) {
                                     ))}
                                 </div>
                             </>
+                        )}
+
+                        {totalPages > 1 && (
+                            <div className="flex items-center justify-between gap-3 border-t border-zinc-800 px-4 py-4 text-sm text-zinc-300 sm:px-6">
+                                <button
+                                    type="button"
+                                    onClick={() => setPage(currentPage - 1)}
+                                    disabled={currentPage === 1}
+                                    className="rounded-xl border border-zinc-700 px-4 py-2 hover:bg-zinc-800 disabled:opacity-40"
+                                >
+                                    Previous
+                                </button>
+                                <span>Page {currentPage} of {totalPages}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setPage(currentPage + 1)}
+                                    disabled={currentPage === totalPages}
+                                    className="rounded-xl border border-zinc-700 px-4 py-2 hover:bg-zinc-800 disabled:opacity-40"
+                                >
+                                    Next
+                                </button>
+                            </div>
                         )}
 
                         <div className="border-t border-zinc-800 bg-zinc-950/40 px-4 py-4 sm:px-6">
