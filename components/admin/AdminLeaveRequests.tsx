@@ -88,7 +88,7 @@ function canRejectApprovedLeave(request: LeaveRequest) {
 
     return (
         request.status === "APPROVED" &&
-        request.startDate.slice(0, 10) > todayIST
+        request.startDate.slice(0, 10) >= todayIST
     );
 }
 

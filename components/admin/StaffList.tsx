@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -21,6 +22,68 @@ interface StaffMember {
 }
 
 const STAFF_PER_PAGE = 8;
+
+type AttendanceSummary = {
+    paidDays: number;
+    unpaidDays: number;
+    totalWorkingDays: number;
+};
+
+function getCurrentMonthIST() {
+    return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+    }).format(new Date());
+}
+
+function formatDayCount(value: number) {
+    return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function getSummaryAsOfDate(month: string) {
+    const currentMonth = getCurrentMonthIST();
+
+    if (month === currentMonth) {
+        return new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Kolkata",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+        }).format(new Date());
+    }
+
+    const [year, monthNumber] = month.split("-").map(Number);
+
+    const lastDay = new Date(
+        Date.UTC(year, monthNumber, 0),
+    ).getUTCDate();
+
+    return `${month}-${String(lastDay).padStart(2, "0")}`;
+}
+
+function formatSummaryMonth(month: string) {
+    return new Date(`${month}-01T00:00:00.000Z`).toLocaleDateString(
+        "en-US",
+        {
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+        },
+    );
+}
+
+function formatSummaryDate(date: string) {
+    return new Date(`${date}T00:00:00.000Z`).toLocaleDateString(
+        "en-GB",
+        {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC",
+        },
+    );
+}
 
 type CreateFieldErrors = {
     fullName?: string;
@@ -82,6 +145,13 @@ export default function StaffList({
         null,
     );
 
+    // Monthly attendance summary state
+    const [summaryMonth, setSummaryMonth] = useState(getCurrentMonthIST());
+    const [attendanceSummary, setAttendanceSummary] =
+        useState<AttendanceSummary | null>(null);
+    const [summaryLoading, setSummaryLoading] = useState(false);
+    const [summaryError, setSummaryError] = useState("");
+
     const [showCreateForm, setShowCreateForm] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
     const [createFieldErrors, setCreateFieldErrors] =
@@ -97,6 +167,76 @@ export default function StaffList({
     const designationRef = useRef<HTMLInputElement>(null);
     const joiningDateRef = useRef<HTMLInputElement>(null);
     const emailRef = useRef<HTMLInputElement>(null);
+
+    // Load attendance summary for the expanded MONTHLY salary staff member
+    useEffect(() => {
+        setAttendanceSummary(null);
+        setSummaryError("");
+
+        if (!expandedStaffId) {
+            setSummaryLoading(false);
+            return;
+        }
+
+        const selectedStaff = staff.find(
+            (member) => member.id === expandedStaffId,
+        );
+
+        if (!selectedStaff || selectedStaff.salaryType !== "MONTHLY") {
+            setSummaryLoading(false);
+            return;
+        }
+
+        const controller = new AbortController();
+
+        async function loadAttendanceSummary() {
+            setSummaryLoading(true);
+
+            try {
+                const response = await fetch(
+                    `/api/admin/payroll/preview?month=${summaryMonth}`,
+                    { signal: controller.signal },
+                );
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        result.error || "Unable to load attendance summary.",
+                    );
+                }
+
+                const staffPayroll = result.payroll?.find(
+                    (entry: {
+                        staffId: string;
+                        attendanceSummary?: AttendanceSummary;
+                    }) => entry.staffId === expandedStaffId,
+                );
+
+                if (!staffPayroll?.attendanceSummary) {
+                    throw new Error("Attendance summary not available.");
+                }
+
+                setAttendanceSummary(staffPayroll.attendanceSummary);
+            } catch (error) {
+                if (controller.signal.aborted) return;
+
+                setSummaryError(
+                    error instanceof Error
+                        ? error.message
+                        : "Unable to load attendance summary.",
+                );
+            } finally {
+                if (!controller.signal.aborted) {
+                    setSummaryLoading(false);
+                }
+            }
+        }
+
+        loadAttendanceSummary();
+
+        return () => controller.abort();
+    }, [expandedStaffId, summaryMonth, staff]);
 
     const [editingStaffId, setEditingStaffId] = useState<string | null>(
         null,
@@ -209,7 +349,6 @@ export default function StaffList({
         }
     }
 
-
     async function handleDeleteStaff(staffId: string, staffName: string) {
         setDeletingStaffId(staffId);
 
@@ -222,10 +361,10 @@ export default function StaffList({
 
             if (!response.ok) {
                 toast.error(
-                        typeof result.error === "string"
-                            ? result.error
-                            : "Unable to delete staff.",
-                    );
+                    typeof result.error === "string"
+                        ? result.error
+                        : "Unable to delete staff.",
+                );
                 return;
             }
 
@@ -239,7 +378,6 @@ export default function StaffList({
             setDeletingStaffId(null);
         }
     }
-
 
     async function confirmDelete() {
         if (!pendingDelete) return;
@@ -703,6 +841,7 @@ export default function StaffList({
                     </span>
                 )}
             </div>
+
             {/* Staff Cards - One Below Another */}
             {paginatedStaff.length > 0 ? (
                 <div className="grid grid-cols-1 gap-4">
@@ -780,10 +919,12 @@ export default function StaffList({
                                             : "Activate"}
                                     </button>
 
-
                                     <button
                                         type="button"
-                                        disabled={isUpdating || deletingStaffId !== null}
+                                        disabled={
+                                            isUpdating ||
+                                            deletingStaffId !== null
+                                        }
                                         onClick={() =>
                                             setPendingDelete({
                                                 id: member.id,
@@ -792,9 +933,10 @@ export default function StaffList({
                                         }
                                         className="rounded-lg border border-red-900/70 px-4 py-2 text-sm text-red-300 transition hover:bg-red-950/40 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                        {deletingStaffId === member.id ? "Deleting..." : "Delete"}
+                                        {deletingStaffId === member.id
+                                            ? "Deleting..."
+                                            : "Delete"}
                                     </button>
-
                                 </div>
 
                                 {/* Expanded Staff Details */}
@@ -872,6 +1014,7 @@ export default function StaffList({
                                                     </span>
                                                 </p>
 
+                                                {/* Existing Salary Details */}
                                                 <div className="border-t border-zinc-800 pt-3">
                                                     <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
                                                         Salary Details
@@ -904,10 +1047,124 @@ export default function StaffList({
                                                         </p>
                                                     </div>
                                                 </div>
-                                            </div>
-                                        )}
 
-                                        {/* Edit Staff Form */}
+                                               
+{/* Monthly Attendance Summary */}
+{member.salaryType === "MONTHLY" && (
+    <div className="border-t border-zinc-800 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+                Monthly Attendance Summary
+            </p>
+
+           
+<input
+    type="month"
+    value={summaryMonth}
+    max={getCurrentMonthIST()}
+    onChange={(event) =>
+        setSummaryMonth(event.target.value)
+    }
+    style={{ colorScheme: "light" }}
+    className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-900 outline-none transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+/>
+
+        </div>
+
+        {summaryLoading ? (
+            <p className="mt-4 text-sm text-zinc-400">
+                Loading attendance summary...
+            </p>
+        ) : summaryError ? (
+            <p className="mt-4 text-sm text-red-400">
+                {summaryError}
+            </p>
+        ) : attendanceSummary ? (
+            <div className="mt-4 rounded-2xl border border-zinc-700 bg-zinc-950/60 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-lg font-bold text-white">
+                        {formatSummaryMonth(summaryMonth)}
+                    </h3>
+
+                    <span className="rounded-full bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-300">
+                        As of{" "}
+                        {new Intl.DateTimeFormat("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            timeZone: "UTC",
+                        }).format(
+                            new Date(
+                                `${getSummaryAsOfDate(summaryMonth)}T00:00:00.000Z`,
+                            ),
+                        )}
+                    </span>
+                </div>
+
+                <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-6">
+                    <div>
+                        <p className="text-sm text-zinc-400">
+                            Paid Days
+                        </p>
+                        <p className="mt-1 text-3xl font-bold text-emerald-400">
+                            {formatDayCount(attendanceSummary.paidDays)}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p className="text-sm text-zinc-400">
+                            Unpaid Days
+                        </p>
+                        <p className="mt-1 text-3xl font-bold text-red-400">
+                            {formatDayCount(attendanceSummary.unpaidDays)}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p className="text-sm text-zinc-400">
+                            Total Working Days
+                        </p>
+                        <p className="mt-1 text-3xl font-bold text-white">
+                            {formatDayCount(
+                                attendanceSummary.totalWorkingDays,
+                            )}
+                        </p>
+                        <p className="mt-1 text-sm text-zinc-500">
+                            Full month
+                        </p>
+                    </div>
+
+                    <div>
+                        <p className="text-sm text-zinc-400">
+                            Joining Date
+                        </p>
+                        <p className="mt-1 text-lg font-bold text-white">
+                            {formatSummaryDate(
+                                member.joiningDate.slice(0, 10),
+                            )}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="mt-5 border-t border-zinc-800 pt-4">
+                    <p className="text-sm leading-relaxed text-zinc-400">
+                        Paid and unpaid days are calculated{" "}
+                        {summaryMonth === getCurrentMonthIST()
+                            ? `only up to ${formatSummaryDate(
+                                  getSummaryAsOfDate(summaryMonth),
+                              )}.`
+                            : `for the complete month of ${formatSummaryMonth(
+                                  summaryMonth,
+                              )}.`}{" "}
+                        Future dates are not counted as absent.
+                    </p>
+                </div>
+            </div>
+        ) : null}
+     </div>
+     )}
+         </div>
+          )}
+                                    {/*Edit Staff Form */}
                                         {isEditing && (
                                             <form
                                                 onSubmit={(event) =>
