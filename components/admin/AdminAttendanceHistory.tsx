@@ -130,6 +130,75 @@ function getStatusLabel(record: AttendanceRecord) {
     return statusLabels[record.status];
 }
 
+type AttendanceSummary = {
+    present: number;
+    absent: number;
+    paidHalfDay: number;
+    unpaidHalfDay: number;
+    paidLeave: number;
+    unpaidLeave: number;
+};
+
+function getAttendanceSummary(
+    records: AttendanceRecord[],
+): AttendanceSummary {
+    const counts: AttendanceSummary = {
+        present: 0,
+        absent: 0,
+        paidHalfDay: 0,
+        unpaidHalfDay: 0,
+        paidLeave: 0,
+        unpaidLeave: 0,
+    };
+
+    const paidHalfDayDates = new Set<string>();
+    const unpaidHalfDayDates = new Set<string>();
+    const paidLeaveDates = new Set<string>();
+    const unpaidLeaveDates = new Set<string>();
+
+    for (const record of records) {
+        const leaveType = record.leaveType ?? "";
+        const baseLeaveType = leaveType.replace("_HALF", "");
+        const isHalfDayLeave = leaveType.endsWith("_HALF");
+        const isPaidLeave = baseLeaveType === "EL";
+
+        if (record.status === "PRESENT") counts.present++;
+        if (record.status === "ABSENT") counts.absent++;
+
+        if (isHalfDayLeave) {
+            if (isPaidLeave) {
+                paidHalfDayDates.add(record.date);
+                unpaidHalfDayDates.delete(record.date);
+            } else {
+                if (!paidHalfDayDates.has(record.date)) {
+                    unpaidHalfDayDates.add(record.date);
+                }
+            }
+        } else if (record.status === "LEAVE") {
+            if (isPaidLeave) {
+                paidLeaveDates.add(record.date);
+            } else {
+                unpaidLeaveDates.add(record.date);
+            }
+        }
+
+        if (
+            record.status === "HALF_DAY" &&
+            !isHalfDayLeave &&
+            !leaveType
+        ) {
+            unpaidHalfDayDates.add(record.date);
+        }
+    }
+
+    counts.paidHalfDay = paidHalfDayDates.size;
+    counts.unpaidHalfDay = unpaidHalfDayDates.size;
+    counts.paidLeave = paidLeaveDates.size;
+    counts.unpaidLeave = unpaidLeaveDates.size;
+
+    return counts;
+}
+
 const calendarInputClass =
     "min-w-0 max-w-full w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-sm font-medium text-zinc-900 outline-none [color-scheme:light] focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20";
 
@@ -700,6 +769,98 @@ export default function AdminAttendanceHistory() {
                                                 {/* Accordion Content */}
                                                 {isExpanded && (
                                                     <div className="border-t border-zinc-800">
+                                                        {/* Monthly Attendance Summary */}
+<div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-2 xl:grid-cols-4 sm:p-5">
+    {(() => {
+        const counts = getAttendanceSummary(
+            member.attendanceRecords,
+        );
+
+        const totalHalfDay =
+            counts.paidHalfDay + counts.unpaidHalfDay;
+
+        const totalLeave =
+            counts.paidLeave + counts.unpaidLeave;
+
+        const paidLeavePercent =
+            totalLeave > 0
+                ? (counts.paidLeave / totalLeave) * 100
+                : 0;
+
+        return (
+            <>
+                {/* Present */}
+                <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] p-4">
+                    <p className="text-xs font-semibold text-emerald-400">
+                        Present
+                    </p>
+                    <p className="mt-2 text-3xl font-bold text-emerald-400">
+                        {counts.present}
+                    </p>
+                </div>
+
+                {/* Absent */}
+                <div className="rounded-2xl border border-red-500/20 bg-red-500/[0.06] p-4">
+                    <p className="text-xs font-semibold text-red-400">
+                        Absent
+                    </p>
+                    <p className="mt-2 text-3xl font-bold text-red-400">
+                        {counts.absent}
+                    </p>
+                </div>
+
+                {/* Half Day */}
+                <div className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.06] p-4">
+                    <p className="text-xs font-semibold text-amber-400">
+                        Half Day
+                    </p>
+
+                    <p className="mt-2 text-3xl font-bold text-amber-400">
+                        {totalHalfDay}
+                    </p>
+
+                    <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                        <span className="text-emerald-400">
+                            Paid: {counts.paidHalfDay}
+                        </span>
+                        <span className="text-red-400">
+                            Unpaid: {counts.unpaidHalfDay}
+                        </span>
+                    </div>
+                </div>
+
+                {/* Leave */}
+                <div className="rounded-2xl border border-violet-500/20 bg-violet-500/[0.06] p-4">
+                    <p className="text-xs font-semibold text-violet-400">
+                        Leave
+                    </p>
+
+                    <p className="mt-2 text-3xl font-bold text-violet-400">
+                        {totalLeave}
+                    </p>
+
+                    <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                        <span className="text-emerald-400">
+                            Paid: {counts.paidLeave}
+                        </span>
+                        <span className="text-red-400">
+                            Unpaid: {counts.unpaidLeave}
+                        </span>
+                    </div>
+
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                        <div
+                            className="h-full rounded-full bg-emerald-500 transition-all"
+                            style={{
+                                width: `${paidLeavePercent}%`,
+                            }}
+                        />
+                    </div>
+                </div>
+            </>
+        );
+    })()}
+</div>
                                                         {member.attendanceRecords
                                                             .length === 0 ? (
                                                             <p className="px-4 py-8 text-center text-sm text-zinc-500">

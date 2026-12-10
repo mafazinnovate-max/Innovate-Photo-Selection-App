@@ -3,7 +3,10 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { verifyAuthToken } from "@/lib/auth";
-import { calculatePayroll } from "@/lib/payroll";
+import {
+    calculatePayroll,
+    calculateAttendanceSummary,
+} from "@/lib/payroll";
 
 export async function GET(request: Request) {
     try {
@@ -121,7 +124,7 @@ export async function GET(request: Request) {
         });
 
         const payroll = staffMembers.map((member) => {
-            const calculation = calculatePayroll({
+            const payrollInput = {
                 salary: member.salary?.toString() ?? null,
                 salaryType: member.salaryType,
                 joiningDate: member.joiningDate,
@@ -129,7 +132,14 @@ export async function GET(request: Request) {
                 leaveRequests: member.leaveRequests,
                 commonHolidays: studio.commonHolidays,
                 month,
-            });
+            };
+
+            const calculation = calculatePayroll(payrollInput);
+
+            const attendanceSummary =
+                member.salaryType === "MONTHLY"
+                    ? calculateAttendanceSummary(payrollInput)
+                    : null;
 
             return {
                 staffId: member.id,
@@ -140,6 +150,10 @@ export async function GET(request: Request) {
                 salary: member.salary?.toString() ?? null,
 
                 ...calculation,
+
+                ...(attendanceSummary
+                    ? { attendanceSummary }
+                    : {}),
             };
         });
 

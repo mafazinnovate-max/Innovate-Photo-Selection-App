@@ -244,7 +244,7 @@ export async function PATCH(request: Request) {
             const todayIST = getTodayISTDate();
             const todayDate = new Date(`${todayIST}T00:00:00.000Z`);
 
-            if (existingRequest.startDate <= todayDate) {
+            if (existingRequest.startDate < todayDate) {
                 return NextResponse.json(
                     {
                         error:
@@ -261,7 +261,7 @@ export async function PATCH(request: Request) {
                     id: requestId,
                     status: "APPROVED",
                     startDate: {
-                        gt: todayDate,
+                        gte: todayDate,
                     },
                     staff: {
                         is: {
