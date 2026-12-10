@@ -238,9 +238,23 @@ export function calculatePayroll(
 
                 if (leave.type === "EL") {
                     paidLeave += leaveDays;
+
+                    // EL_HALF: if the remaining half was not worked,
+                    // deduct that remaining half.
+                    if (leave.isHalfDay && !attendance?.checkIn) {
+                        unpaidLeave += 0.5;
+                        deductions += dailyRate * 0.5;
+                    }
                 } else {
                     unpaidLeave += leaveDays;
                     deductions += dailyRate * leaveDays;
+
+                    // Unpaid half-day leave: if the remaining half
+                    // was also not worked, deduct that half too.
+                    if (leave.isHalfDay && !attendance?.checkIn) {
+                        unpaidLeave += 0.5;
+                        deductions += dailyRate * 0.5;
+                    }
                 }
 
                 continue;
@@ -289,17 +303,27 @@ export function calculatePayroll(
             if (leave.type === "EL") {
                 paidLeave += leaveDays;
                 dailySalaryEarned += salary * leaveDays;
+
+                // EL_HALF: the remaining half is also paid
+                // when staff has checked in and worked.
+                if (leave.isHalfDay) {
+                    if (attendance?.checkIn) {
+                        dailySalaryEarned += salary * 0.5;
+                    } else {
+                        unpaidLeave += 0.5;
+                    }
+                }
             } else {
                 unpaidLeave += leaveDays;
 
-                // A half-day unpaid leave can still earn for the
-                // worked half, when attendance confirms it.
-                if (
-                    leave.isHalfDay &&
-                    attendance &&
-                    attendance.status !== "ABSENT"
-                ) {
-                    dailySalaryEarned += salary * 0.5;
+                // Unpaid half-day leave: pay the worked half
+                // only when an actual check-in exists.
+                if (leave.isHalfDay) {
+                    if (attendance?.checkIn) {
+                        dailySalaryEarned += salary * 0.5;
+                    } else {
+                        unpaidLeave += 0.5;
+                    }
                 }
             }
 
@@ -339,3 +363,122 @@ export function calculatePayroll(
         finalSalary: roundMoney(finalSalary),
     };
 }
+
+
+export type AttendanceSummary = {
+    paidDays: number;
+    unpaidDays: number;
+    totalWorkingDays: number;
+};
+
+export function calculateAttendanceSummary(
+    input: PayrollInput,
+): AttendanceSummary {
+    const dates = getMonthDates(input.month);
+    const today = input.today ?? getTodayIST();
+
+    const joiningDate = toDateString(input.joiningDate);
+    const holidays = parseHolidays(input.commonHolidays);
+
+    const isHoliday = (date: string) =>
+        holidays.dates.has(date) ||
+        holidays.weekdays.has(getWeekday(date));
+
+    const attendanceMap = new Map<string, PayrollAttendance>();
+
+    for (const record of input.attendanceRecords) {
+        const date = toDateString(record.date);
+        attendanceMap.set(date, record);
+    }
+
+    const leaveMap = new Map<
+        string,
+        { type: string; isHalfDay: boolean }
+    >();
+
+    for (const leave of input.leaveRequests) {
+        if (leave.status !== "APPROVED") continue;
+
+        const { type, isHalfDay } = getLeaveType(leave.leaveType);
+        const start = toDateString(leave.startDate);
+        const end = toDateString(leave.endDate);
+
+        for (const date of dates) {
+            if (date >= start && date <= end) {
+                leaveMap.set(date, { type, isHalfDay });
+            }
+        }
+    }
+
+    const totalWorkingDays = dates.filter(
+        (date) => !isHoliday(date),
+    ).length;
+
+    let paidDays = 0;
+    let unpaidDays = 0;
+
+    for (const date of dates) {
+        if (date < joiningDate || isHoliday(date) || date > today) {
+            continue;
+        }
+
+        const attendance = attendanceMap.get(date);
+        const leave = leaveMap.get(date);
+
+        if (leave) {
+            if (leave.type === "EL") {
+                if (leave.isHalfDay) {
+                    paidDays += attendance?.checkIn ? 1 : 0.5;
+
+                    if (!attendance?.checkIn) {
+                        unpaidDays += 0.5;
+                    }
+                } else {
+                    paidDays += 1;
+                }
+            } else {
+                if (leave.isHalfDay) {
+                    if (attendance?.checkIn) {
+                        paidDays += 0.5;
+                        unpaidDays += 0.5;
+                    } else {
+                        unpaidDays += 1;
+                    }
+                } else {
+                    unpaidDays += 1;
+                }
+            }
+
+            continue;
+        }
+
+        if (attendance) {
+            if (attendance.status === "PRESENT") {
+                paidDays += 1;
+            } else if (attendance.status === "ABSENT") {
+                unpaidDays += 1;
+            } else if (attendance.status === "HALF_DAY") {
+                if (attendance.checkIn) {
+                    paidDays += 0.5;
+                    unpaidDays += 0.5;
+                } else {
+                    unpaidDays += 1;
+                }
+            }
+
+            continue;
+        }
+
+        // Automatically count only completed days as absent.
+        if (date < today) {
+            unpaidDays += 1;
+        }
+    }
+
+    return {
+        paidDays: roundMoney(paidDays),
+        unpaidDays: roundMoney(unpaidDays),
+        totalWorkingDays,
+    };
+}
+
