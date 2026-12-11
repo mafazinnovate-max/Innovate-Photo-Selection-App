@@ -5,12 +5,14 @@ import { toast } from "react-toastify";
 import AdminLeaveRequests from "@/components/admin/AdminLeaveRequests";
 import AdminAttendanceHistory from "@/components/admin/AdminAttendanceHistory";
 import StaffPayrollAmounts from "@/components/admin/StaffPayrollAmounts";
+import AdminStaffTasks from "@/components/admin/AdminStaffTasks";
 
 interface AttendanceRecord {
     date: string;
     status: "PRESENT" | "ABSENT" | "HALF_DAY";
     checkIn: string | null;
     checkOut: string | null;
+    workReport: string | null;
 }
 
 type AttendanceStatus = AttendanceRecord["status"];
@@ -41,7 +43,7 @@ interface AttendanceTimes {
     checkOut: string | null;
 }
 
-type ActiveTab = "attendance" | "history" | "leave" | "salary";
+type ActiveTab = "attendance" | "history" | "leave" | "salary" | "tasks";
 
 const PAGE_SIZE = 8;
 
@@ -60,6 +62,7 @@ const tabs: { id: ActiveTab; icon: string; label: string }[] = [
     { id: "history", icon: "◷", label: "Past History" },
     { id: "leave", icon: "▤", label: "Leave Requests" },
     { id: "salary", icon: "₹", label: "Salary" },
+    { id: "tasks", icon: "✓", label: "Tasks" },
 ];
 
 const statusLabels: Record<AttendanceStatus, string> = {
@@ -174,6 +177,13 @@ export default function AttendanceGrid({
         string | null
     >(null);
     const [attendanceMessage, setAttendanceMessage] = useState("");
+
+    const [selectedWorkReport, setSelectedWorkReport] = useState<{
+    staffName: string;
+    employeeId: string;
+    date: string;
+    report: string;
+} | null>(null);
 
     const sectionRef = useRef<HTMLDivElement>(null);
 
@@ -422,6 +432,11 @@ export default function AttendanceGrid({
         const date = getDateKey(year, month, day);
         const key = `${member.id}:${date}`;
 
+        const workReport =
+    member.attendanceRecords
+        .find((record) => record.date === date)
+        ?.workReport?.trim() || null;
+
         const status = attendanceByKey[key];
         const times = attendanceTimesByKey[key];
 
@@ -518,19 +533,21 @@ export default function AttendanceGrid({
             showTimes,
             checkInTime,
             checkOutTime,
+            workReport,
         };
     }
 
     // Rendered via a plain function call (not as a <Component />) so React
     // doesn't unmount/remount every marker button on each parent re-render.
-    function renderAttendanceMarker(
-        member: StaffAttendance,
-        day: number,
-        compact = false,
-    ) {
-        const info = getDayInfo(member, day);
+   function renderAttendanceMarker(
+    member: StaffAttendance,
+    day: number,
+    compact = false,
+) {
+    const info = getDayInfo(member, day);
 
-        return (
+    return (
+        <div className="flex w-full flex-col items-center gap-1">
             <button
                 type="button"
                 onClick={() => toggleAttendance(member.id, info.date)}
@@ -576,8 +593,27 @@ export default function AttendanceGrid({
                     <span className="text-[9px] text-zinc-600">—</span>
                 )}
             </button>
-        );
-    }
+
+            {info.workReport && (
+                <button
+                    type="button"
+                    onClick={() =>
+                        setSelectedWorkReport({
+                            staffName: member.fullName,
+                            employeeId: member.employeeId,
+                            date: info.date,
+                            report: info.workReport!,
+                        })
+                    }
+                    className="whitespace-nowrap rounded-md px-1.5 py-1 text-[10px] font-semibold text-sky-400 transition hover:bg-sky-500/10 hover:text-sky-300"
+                    title="View staff work report"
+                >
+                    View report
+                </button>
+            )}
+        </div>
+    );
+}
 
     /* ------------------------------------------------------------------ */
     /* Render                                                             */
@@ -609,6 +645,8 @@ export default function AttendanceGrid({
             {activeTab === "history" && <AdminAttendanceHistory />}
 
             {activeTab === "salary" && <StaffPayrollAmounts />}
+
+            {activeTab === "tasks" && <AdminStaffTasks />}
 
             {activeTab === "attendance" && (
                 <>
@@ -1118,6 +1156,81 @@ export default function AttendanceGrid({
                     </div>
                 </>
             )}
+
+            {selectedWorkReport && (
+    <div
+        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+        onClick={() => setSelectedWorkReport(null)}
+    >
+        <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="work-report-title"
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-xl rounded-2xl border border-zinc-700 bg-zinc-900 p-5 shadow-2xl sm:p-6"
+        >
+            <div className="flex items-start justify-between gap-4">
+                <div>
+                    <h3
+                        id="work-report-title"
+                        className="text-lg font-bold text-white"
+                    >
+                        Daily Work Report
+                    </h3>
+                    <p className="mt-1 text-sm text-zinc-400">
+                        {selectedWorkReport.staffName}
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-500">
+                        {selectedWorkReport.employeeId}
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={() => setSelectedWorkReport(null)}
+                    aria-label="Close work report"
+                    className="rounded-lg px-3 py-1 text-xl text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+                >
+                    ×
+                </button>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
+                <p className="text-xs font-medium text-zinc-500">
+                    Report date
+                </p>
+                <p className="mt-1 text-sm font-semibold text-emerald-400">
+                    {new Date(
+                        `${selectedWorkReport.date}T00:00:00`,
+                    ).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                    })}
+                </p>
+
+                <div className="mt-4 border-t border-zinc-800 pt-4">
+                    <p className="mb-2 text-xs font-medium text-zinc-500">
+                        Work description
+                    </p>
+                    <p className="whitespace-pre-wrap break-words text-sm leading-7 text-zinc-200">
+                        {selectedWorkReport.report}
+                    </p>
+                </div>
+            </div>
+
+            <div className="mt-5 flex justify-end">
+                <button
+                    type="button"
+                    onClick={() => setSelectedWorkReport(null)}
+                    className="rounded-xl bg-zinc-800 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-700"
+                >
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+)}
         </section>
     );
 }
