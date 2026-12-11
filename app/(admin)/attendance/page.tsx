@@ -51,11 +51,7 @@ export default async function AttendancePage() {
 
     const session = await verifyAuthToken(token);
 
-    if (
-        !session ||
-        session.role !== "admin" ||
-        !session.studioId
-    ) {
+    if (!session || session.role !== "admin" || !session.studioId) {
         return null;
     }
 
@@ -99,6 +95,7 @@ export default async function AttendancePage() {
                         status: true,
                         checkIn: true,
                         checkOut: true,
+                        workReport: true,
                     },
                 },
             },
@@ -144,18 +141,19 @@ export default async function AttendancePage() {
             status: record.status,
             checkIn: record.checkIn?.toISOString() ?? null,
             checkOut: record.checkOut?.toISOString() ?? null,
+            workReport: record.workReport,
         })),
     }));
 
     const serializedApprovedLeaves = approvedLeaves.map((leave) => ({
-    staffId: leave.staffId,
-    startDate: leave.startDate.toISOString().slice(0, 10),
-    endDate: leave.endDate.toISOString().slice(0, 10),
-    leaveType: leave.leaveType,
-    duration: leave.leaveType.endsWith("_HALF")
-        ? "HALF_DAY" as const
-        : "FULL_DAY" as const,
-}));
+        staffId: leave.staffId,
+        startDate: leave.startDate.toISOString().slice(0, 10),
+        endDate: leave.endDate.toISOString().slice(0, 10),
+        leaveType: leave.leaveType,
+        duration: leave.leaveType.endsWith("_HALF")
+            ? ("HALF_DAY" as const)
+            : ("FULL_DAY" as const),
+    }));
 
     const commonHolidays = readCommonHolidays(studio?.commonHolidays);
 

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -23,6 +24,7 @@ type Attendance = {
     status: "PRESENT" | "ABSENT" | "HALF_DAY";
     checkIn: string | null;
     checkOut: string | null;
+    workReport: string | null;
 };
 
 type ApprovedLeave = {
@@ -150,9 +152,10 @@ function getDailyHistory(
             if (!items.has(date)) {
                 items.set(date, {
                     date,
-                    status: leave.leaveType.replace("_HALF", "") === "EL"
-    ? "ON_EARNED_LEAVE"
-    : "ON_LEAVE",
+                    status:
+                        leave.leaveType.replace("_HALF", "") === "EL"
+                            ? "ON_EARNED_LEAVE"
+                            : "ON_LEAVE",
                     checkIn: null,
                     checkOut: null,
                     leaveType: leave.leaveType,
@@ -176,8 +179,8 @@ function getDailyHistory(
     }
 
     return Array.from(items.values()).sort((a, b) =>
-    a.date.localeCompare(b.date),
-);
+        a.date.localeCompare(b.date),
+    );
 }
 
 function statusLabel(status: DailyHistoryItem["status"]) {
@@ -251,6 +254,9 @@ export default function StaffAttendance() {
     const [attendance, setAttendance] = useState<Attendance | null>(null);
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
+
+    const [workReport, setWorkReport] = useState("");
+    const [showWorkReportForm, setShowWorkReportForm] = useState(false);
 
     const [selectedMonth, setSelectedMonth] = useState(getCurrentISTMonth());
     const [historyRecords, setHistoryRecords] = useState<HistoryRecord[]>([]);
@@ -348,6 +354,11 @@ export default function StaffAttendance() {
     }, [loadHistory]);
 
     async function submitAttendance(action: "check-in" | "check-out") {
+        if (action === "check-out" && !workReport.trim()) {
+            toast.error("Please enter your daily work report before checking out.");
+            return;
+        }
+
         setBusy(true);
 
         try {
@@ -356,7 +367,11 @@ export default function StaffAttendance() {
                 headers: {
                     "Content-Type": "application/json",
                 },
-                body: JSON.stringify({ action }),
+                body: JSON.stringify(
+                    action === "check-out"
+                        ? { action, workReport: workReport.trim() }
+                        : { action },
+                ),
             });
 
             const data = await response.json();
@@ -366,11 +381,18 @@ export default function StaffAttendance() {
             }
 
             setAttendance(data.attendance);
+
+            if (action === "check-out") {
+                setShowWorkReportForm(false);
+                setWorkReport("");
+            }
+
             toast.success(
                 action === "check-in"
                     ? "Checked in successfully."
                     : "Checked out successfully.",
             );
+
             void loadHistory();
         } catch (err) {
             toast.error(
@@ -396,17 +418,17 @@ export default function StaffAttendance() {
         selectedMonth,
     );
 
- const paidLeaveDays = new Set(
-    dailyHistory
-        .filter((item) => item.status === "ON_EARNED_LEAVE")
-        .map((item) => item.date),
-).size;
+    const paidLeaveDays = new Set(
+        dailyHistory
+            .filter((item) => item.status === "ON_EARNED_LEAVE")
+            .map((item) => item.date),
+    ).size;
 
-const unpaidLeaveDays = new Set(
-    dailyHistory
-        .filter((item) => item.status === "ON_LEAVE")
-        .map((item) => item.date),
-).size;
+    const unpaidLeaveDays = new Set(
+        dailyHistory
+            .filter((item) => item.status === "ON_LEAVE")
+            .map((item) => item.date),
+    ).size;
 
     const totalPages = Math.max(
         1,
@@ -425,9 +447,11 @@ const unpaidLeaveDays = new Set(
 
     const [calYear, calMonth] = selectedMonth.split("-").map(Number);
     const daysInMonth = new Date(Date.UTC(calYear, calMonth, 0)).getUTCDate();
+
     // Monday-first calendar: Sunday (0) becomes column 6.
     const leadingBlanks =
         (new Date(Date.UTC(calYear, calMonth - 1, 1)).getUTCDay() + 6) % 7;
+
     const today = getTodayIST();
 
     let heroStatus = "Not checked in yet";
@@ -473,14 +497,17 @@ const unpaidLeaveDays = new Set(
             >
                 <div>
                     <div className={label}>Today · {dateText}</div>
+
                     <div
                         className={`${display} mt-1.5 text-4xl font-bold min-[900px]:text-5xl`}
                     >
                         {clockText}
                     </div>
+
                     <div className={`mt-2 text-sm ${heroStatusTone}`}>
                         {loading ? "Loading attendance…" : heroStatus}
                     </div>
+
                     {attendance?.checkIn && (
                         <div className={`${label} mt-1`}>
                             In {formatTime(attendance.checkIn)} · Out{" "}
@@ -508,8 +535,8 @@ const unpaidLeaveDays = new Set(
 
                         <button
                             type="button"
-                            onClick={() => void submitAttendance("check-out")}
-                            disabled={!canCheckOut}
+                            onClick={() => setShowWorkReportForm(true)}
+                            disabled={!canCheckOut || showWorkReportForm}
                             className={`${
                                 attendance?.checkIn && !attendance.checkOut
                                     ? btnPrimary
@@ -526,29 +553,104 @@ const unpaidLeaveDays = new Set(
                 )}
             </div>
 
-    
-        {/* Month totals */}
-<div className="col-span-2 grid grid-cols-2 gap-2.5 min-[900px]:col-span-4 min-[900px]:grid-cols-5 min-[900px]:gap-3">
-    <StatCard tone="g" value={summary.present} className="min-h-[130px]">
-        Present
-    </StatCard>
+            {/* Daily work report form */}
+            {showWorkReportForm &&
+                !attendance?.checkOut &&
+                !isBlockedByAdmin && (
+                    <div className={`${card} col-span-2 min-[900px]:col-span-4`}>
+                        <div>
+                            <h2 className={`${display} text-xl font-semibold`}>
+                                Daily Work Report
+                            </h2>
 
-    <StatCard tone="r" value={summary.absent} className="min-h-[130px]">
-        Absent
-    </StatCard>
+                            <p className="mt-1 text-sm text-[var(--sp-mu)]">
+                                Describe the work you completed today. This
+                                report will be visible to your admin.
+                            </p>
+                        </div>
 
-    <StatCard tone="y" value={summary.halfDay} className="min-h-[130px]">
-        Half day
-    </StatCard>
+                        <textarea
+                            value={workReport}
+                            onChange={(event) => setWorkReport(event.target.value)}
+                            placeholder="Describe the work you completed today..."
+                            rows={4}
+                            maxLength={5000}
+                            disabled={busy}
+                            className={`${field} mt-3 min-h-[110px] w-full resize-y !py-3`}
+                        />
 
-    <StatCard tone="g" value={paidLeaveDays} className="min-h-[130px]">
-        Paid Leave
-    </StatCard>
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                            <span className="text-xs text-[var(--sp-mu)]">
+                                {workReport.length}/5000 characters
+                            </span>
 
-    <StatCard tone="r" value={unpaidLeaveDays} className="min-h-[130px]">
-        Unpaid Leave
-    </StatCard>
-</div>
+                            <div className="flex gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowWorkReportForm(false);
+                                        setWorkReport("");
+                                    }}
+                                    disabled={busy}
+                                    className={btnGhost}
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => void submitAttendance("check-out")}
+                                    disabled={busy || !workReport.trim()}
+                                    className={btnPrimary}
+                                >
+                                    {busy ? "Saving…" : "Submit & Check out"}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+            {/* Saved work report */}
+            {attendance?.checkOut && attendance.workReport && (
+                <div className={`${card} col-span-2 min-[900px]:col-span-4`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className={`${display} text-xl font-semibold`}>
+                            Today's Work Report
+                        </h2>
+
+                        <span className={`${tagBase} ${tone.g.tag}`}>
+                            Submitted
+                        </span>
+                    </div>
+
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[var(--sp-t)]">
+                        {attendance.workReport}
+                    </p>
+                </div>
+            )}
+
+            {/* Month totals */}
+            <div className="col-span-2 grid grid-cols-2 gap-2.5 min-[900px]:col-span-4 min-[900px]:grid-cols-5 min-[900px]:gap-3">
+                <StatCard tone="g" value={summary.present} className="min-h-[130px]">
+                    Present
+                </StatCard>
+
+                <StatCard tone="r" value={summary.absent} className="min-h-[130px]">
+                    Absent
+                </StatCard>
+
+                <StatCard tone="y" value={summary.halfDay} className="min-h-[130px]">
+                    Half day
+                </StatCard>
+
+                <StatCard tone="g" value={paidLeaveDays} className="min-h-[130px]">
+                    Paid Leave
+                </StatCard>
+
+                <StatCard tone="r" value={unpaidLeaveDays} className="min-h-[130px]">
+                    Unpaid Leave
+                </StatCard>
+            </div>
 
             {/* Calendar */}
             <div className={`${card} col-span-2`}>
@@ -571,15 +673,16 @@ const unpaidLeaveDays = new Set(
                         className={`${field} !h-10 !w-auto !px-3`}
                     />
                 </div>
-<div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--sp-mu)]">
-    <span className="text-[var(--sp-g)]">● Present</span>
-    <span className="text-[var(--sp-bl)]">● Leave</span>
-    <span className="text-purple-300">● Earned Leave</span>
-    <span className="text-cyan-300">● Holiday</span>
-    <span className="text-[var(--sp-y)]">● Half day</span>
-    <span className="text-[var(--sp-r)]">● Absent</span>
-    <span className="text-[var(--sp-y)]">○ Today</span>
-</div>
+
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--sp-mu)]">
+                    <span className="text-[var(--sp-g)]">● Present</span>
+                    <span className="text-[var(--sp-bl)]">● Leave</span>
+                    <span className="text-purple-300">● Earned Leave</span>
+                    <span className="text-cyan-300">● Holiday</span>
+                    <span className="text-[var(--sp-y)]">● Half day</span>
+                    <span className="text-[var(--sp-r)]">● Absent</span>
+                    <span className="text-[var(--sp-y)]">○ Today</span>
+                </div>
 
                 {historyLoading ? (
                     <p className="mt-6 text-sm text-[var(--sp-mu)]">
@@ -663,56 +766,56 @@ const unpaidLeaveDays = new Set(
                                         <b className="text-base font-medium">
                                             {formatDate(item.date)}
                                         </b>
+
                                         <small className="mt-1 block text-sm text-[var(--sp-mu)]">
-                                           {item.status === "ON_LEAVE" ||
-item.status === "ON_EARNED_LEAVE"
-    ? leaveName(item.leaveType)
-    : item.status === "HOLIDAY"
-      ? "Common holiday"
-      : `In ${formatTime(item.checkIn)} · Out ${formatTime(item.checkOut)}`}
+                                            {item.status === "ON_LEAVE" ||
+                                            item.status === "ON_EARNED_LEAVE"
+                                                ? leaveName(item.leaveType)
+                                                : item.status === "HOLIDAY"
+                                                  ? "Common holiday"
+                                                  : `In ${formatTime(item.checkIn)} · Out ${formatTime(item.checkOut)}`}
                                         </small>
                                     </div>
 
-                                   <div className="flex flex-wrap items-center justify-end gap-2">
-  {item.leaveType && (
-    <span
-        className={`${tagBase} ${
-            item.leaveType.replace("_HALF", "") === "EL"
-                ? tone.g.tag
-                : tone.r.tag
-        } !px-3.5 !py-1.5 !text-[13px]`}
-    >
-        {item.leaveType.replace("_HALF", "") === "EL"
-            ? "Paid"
-            : "Unpaid"}
-    </span>
-)}
+                                    <div className="flex flex-wrap items-center justify-end gap-2">
+                                        {item.leaveType && (
+                                            <span
+                                                className={`${tagBase} ${
+                                                    item.leaveType.replace("_HALF", "") === "EL"
+                                                        ? tone.g.tag
+                                                        : tone.r.tag
+                                                } !px-3.5 !py-1.5 !text-[13px]`}
+                                            >
+                                                {item.leaveType.replace("_HALF", "") === "EL"
+                                                    ? "Paid"
+                                                    : "Unpaid"}
+                                            </span>
+                                        )}
 
-    {item.leaveType?.endsWith("_HALF") && (
-        <span
-            className={`${tagBase} ${tone.y.tag} !px-3.5 !py-1.5 !text-[13px]`}
-        >
-            Half day
-        </span>
-    )}
+                                        {item.leaveType?.endsWith("_HALF") && (
+                                            <span
+                                                className={`${tagBase} ${tone.y.tag} !px-3.5 !py-1.5 !text-[13px]`}
+                                            >
+                                                Half day
+                                            </span>
+                                        )}
 
+                                        {item.leaveType &&
+                                            item.status !== "ON_LEAVE" &&
+                                            item.status !== "ON_EARNED_LEAVE" && (
+                                                <span
+                                                    className={`${tagBase} bg-[rgba(190,150,255,.16)] text-purple-300 !px-3.5 !py-1.5 !text-[13px]`}
+                                                >
+                                                    {leaveName(item.leaveType)}
+                                                </span>
+                                            )}
 
-   {item.leaveType &&
-    item.status !== "ON_LEAVE" &&
-    item.status !== "ON_EARNED_LEAVE" && (
-        <span
-            className={`${tagBase} bg-[rgba(190,150,255,.16)] text-purple-300 !px-3.5 !py-1.5 !text-[13px]`}
-        >
-            {leaveName(item.leaveType)}
-        </span>
-    )}
-    
-    <span
-        className={`${tagBase} ${statusTag(item.status)} !px-3.5 !py-1.5 !text-[13px]`}
-    >
-        {statusLabel(item.status)}
-    </span>
-</div>
+                                        <span
+                                            className={`${tagBase} ${statusTag(item.status)} !px-3.5 !py-1.5 !text-[13px]`}
+                                        >
+                                            {statusLabel(item.status)}
+                                        </span>
+                                    </div>
                                 </div>
                             ))}
                         </div>

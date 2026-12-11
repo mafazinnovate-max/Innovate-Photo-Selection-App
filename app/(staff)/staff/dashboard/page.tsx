@@ -13,6 +13,7 @@ import StaffAttendance from "@/components/staff/StaffAttendance";
 import StaffLeaveManagement from "@/components/staff/StaffLeaveManagement";
 import StaffSalary from "@/components/staff/StaffSalary";
 import StaffProfile from "@/components/staff/StaffProfile";
+import StaffTasks from "@/components/staff/StaffTasks";
 
 const DAY_MS = 86400000;
 
@@ -269,6 +270,7 @@ counts.unpaidLeaveDays = unpaidLeaveDates.size;
             monthLabel={monthLabel}
             attendance={<StaffAttendance />}
             leave={<StaffLeaveManagement />}
+            tasks={<StaffTasks />}
             salary={
                 <StaffSalary
                     salaryType={staff.salaryType === "MONTHLY" ? "MONTHLY" : "DAILY"}
