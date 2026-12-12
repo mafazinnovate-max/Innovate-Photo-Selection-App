@@ -782,10 +782,6 @@ export default function AdminAttendanceHistory() {
         const totalLeave =
             counts.paidLeave + counts.unpaidLeave;
 
-        const paidLeavePercent =
-            totalLeave > 0
-                ? (counts.paidLeave / totalLeave) * 100
-                : 0;
 
         return (
             <>
@@ -848,14 +844,7 @@ export default function AdminAttendanceHistory() {
                         </span>
                     </div>
 
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-800">
-                        <div
-                            className="h-full rounded-full bg-emerald-500 transition-all"
-                            style={{
-                                width: `${paidLeavePercent}%`,
-                            }}
-                        />
-                    </div>
+
                 </div>
             </>
         );

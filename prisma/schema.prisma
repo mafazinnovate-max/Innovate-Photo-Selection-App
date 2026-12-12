@@ -150,7 +150,7 @@ model Studio {
   profile          StudioProfile?
   review           StudioReview?
   staff            Staff[]
-  staffTasks        StaffTask[]
+  staffTasks       StaffTask[]
   payslips         Payslip[]
 
   // Attendance settings
@@ -174,7 +174,7 @@ model Admin {
   authSecret AuthSecret?
 
   approvedLeaveRequests LeaveRequest[] @relation("LeaveApprovedBy")
-  assignedStaffTasks StaffTask[] @relation("StaffTaskAssignedBy")
+  assignedStaffTasks    StaffTask[]    @relation("StaffTaskAssignedBy")
 }
 
 model SuperAdmin {
@@ -448,7 +448,7 @@ model Staff {
   leaveRequests     LeaveRequest[]
   payrollRecords    MonthlyPayroll[]
   payslips          Payslip[]
-  assignedTasks StaffTask[]
+  assignedTasks     StaffTask[]
 
   @@unique([studioId, employeeId])
   @@index([studioId, isActive])
@@ -490,10 +490,10 @@ model AttendanceRecord {
   checkIn  DateTime?
   checkOut DateTime?
 
-  notes     String?
-  workReport String? @db.Text
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  notes      String?
+  workReport String?  @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
 
@@ -501,9 +501,8 @@ model AttendanceRecord {
   @@index([staffId, date])
 }
 
-
 model StaffTask {
-  id                String   @id @default(cuid())
+  id                String @id @default(cuid())
   studioId          String
   staffId           String
   assignedByAdminId String
@@ -524,12 +523,11 @@ model StaffTask {
   studio Studio @relation(fields: [studioId], references: [id], onDelete: Cascade)
   staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
 
- assignedByAdmin Admin @relation("StaffTaskAssignedBy", fields: [assignedByAdminId], references: [id], onDelete: Cascade)
+  assignedByAdmin Admin @relation("StaffTaskAssignedBy", fields: [assignedByAdminId], references: [id], onDelete: Cascade)
 
   @@index([studioId, taskDate])
   @@index([staffId, taskDate])
 }
-
 
 model LeaveRequest {
   id      String @id @default(cuid())

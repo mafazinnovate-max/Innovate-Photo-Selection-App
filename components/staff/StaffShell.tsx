@@ -12,7 +12,7 @@ const grotesk = Space_Grotesk({
     variable: "--font-grotesk",
 });
 
-type TabId = "attendance" | "leave" | "tasks" | "salary" | "profile";
+type TabId = "attendance" | "leave" | "tasks" | "salary" | "payslips" | "profile";
 
 // Same logo crop math as the admin Settings page: offsets are saved against a
 // 176px reference circle, then scaled to the circle's rendered size.
@@ -73,6 +73,16 @@ const TABS: { id: TabId; label: string; icon: ReactNode }[] = [
         ),
     },
     {
+        id: "payslips",
+        label: "Payslips",
+        icon: (
+            <svg {...ICON_PROPS}>
+                <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+                <path d="M9 8h6M9 12h6" />
+            </svg>
+        ),
+    },
+    {
         id: "profile",
         label: "Profile",
         icon: (
@@ -101,6 +111,7 @@ type Props = {
     attendance: ReactNode;
     leave: ReactNode;
     salary: ReactNode;
+    payslips: ReactNode;
     profile: ReactNode;
     tasks: ReactNode;
 };
@@ -118,6 +129,7 @@ export default function StaffShell({
     attendance,
     leave,
     salary,
+    payslips,
     profile,
     tasks,
 }: Props) {
@@ -194,6 +206,10 @@ export default function StaffShell({
         salary: {
             title: "Salary details",
             subtitle: `Your pay for ${monthLabel}`,
+        },
+        payslips: {
+            title: "Payslips",
+            subtitle: "Your published monthly payslips",
         },
         profile: {
             title: "Profile",
@@ -325,6 +341,7 @@ export default function StaffShell({
                 <section hidden={tab !== "tasks"}>{tasks}</section>
                 <section hidden={tab !== "leave"}>{leave}</section>
                 <section hidden={tab !== "salary"}>{salary}</section>
+                <section hidden={tab !== "payslips"}>{payslips}</section>
                 <section hidden={tab !== "profile"}>{profile}</section>
             </main>
         </div>

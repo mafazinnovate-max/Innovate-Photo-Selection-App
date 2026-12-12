@@ -76,7 +76,7 @@ export default async function AttendancePage() {
                 isActive: true,
             },
             orderBy: {
-                fullName: "asc",
+                employeeId: "asc",
             },
             select: {
                 id: true,
