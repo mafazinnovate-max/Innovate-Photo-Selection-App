@@ -148,3 +148,78 @@ export async function GET(request: Request) {
         );
     }
 }
+
+
+export async function DELETE(request: Request) {
+    try {
+        const session = await getAdminSession();
+
+        if (!session) {
+            return NextResponse.json(
+                { error: "Unauthorized" },
+                { status: 401 },
+            );
+        }
+
+        const body = await request.json();
+
+        const staffId =
+            typeof body.staffId === "string" ? body.staffId : "";
+const reportIds: string[] = Array.isArray(body.reportIds)
+    ? Array.from(
+          new Set<string>(
+              body.reportIds.filter(
+                  (id: unknown): id is string =>
+                      typeof id === "string" && id.trim().length > 0,
+              ),
+          ),
+      )
+    : [];
+
+        if (!staffId || reportIds.length === 0 || reportIds.length > 500) {
+            return NextResponse.json(
+                { error: "Valid staffId and reportIds are required." },
+                { status: 400 },
+            );
+        }
+
+        const staff = await prisma.staff.findFirst({
+            where: {
+                id: staffId,
+                studioId: session.studioId,
+            },
+            select: { id: true },
+        });
+
+        if (!staff) {
+            return NextResponse.json(
+                { error: "Staff member not found." },
+                { status: 404 },
+            );
+        }
+
+        const result = await prisma.attendanceRecord.updateMany({
+            where: {
+                id: { in: reportIds },
+                staffId: staff.id,
+                workReport: { not: null },
+            },
+            data: {
+                workReport: null,
+            },
+        });
+
+        return NextResponse.json({
+            success: true,
+            deletedCount: result.count,
+        });
+    } catch (error) {
+        console.error("Bulk delete work reports error:", error);
+
+        return NextResponse.json(
+            { error: "Unable to delete selected work reports." },
+            { status: 500 },
+        );
+    }
+}
+
