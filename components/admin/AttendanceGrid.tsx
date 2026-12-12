@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import AdminLeaveRequests from "@/components/admin/AdminLeaveRequests";
 import AdminAttendanceHistory from "@/components/admin/AdminAttendanceHistory";
 import StaffPayrollAmounts from "@/components/admin/StaffPayrollAmounts";
+import AdminPayslips from "@/components/admin/AdminPayslips";
 
 interface AttendanceRecord {
     date: string;
@@ -41,7 +42,7 @@ interface AttendanceTimes {
     checkOut: string | null;
 }
 
-type ActiveTab = "attendance" | "history" | "leave" | "salary";
+type ActiveTab = "attendance" | "history" | "leave" | "salary" | "payslips";
 
 const PAGE_SIZE = 8;
 
@@ -60,6 +61,7 @@ const tabs: { id: ActiveTab; icon: string; label: string }[] = [
     { id: "history", icon: "◷", label: "Past History" },
     { id: "leave", icon: "▤", label: "Leave Requests" },
     { id: "salary", icon: "₹", label: "Salary" },
+    { id: "payslips", icon: "▥", label: "Payslips" },
 ];
 
 const statusLabels: Record<AttendanceStatus, string> = {
@@ -609,6 +611,8 @@ export default function AttendanceGrid({
             {activeTab === "history" && <AdminAttendanceHistory />}
 
             {activeTab === "salary" && <StaffPayrollAmounts />}
+
+            {activeTab === "payslips" && <AdminPayslips />}
 
             {activeTab === "attendance" && (
                 <>

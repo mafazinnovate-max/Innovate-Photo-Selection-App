@@ -12,6 +12,7 @@ import StaffShell from "@/components/staff/StaffShell";
 import StaffAttendance from "@/components/staff/StaffAttendance";
 import StaffLeaveManagement from "@/components/staff/StaffLeaveManagement";
 import StaffSalary from "@/components/staff/StaffSalary";
+import StaffPayslips from "@/components/staff/StaffPayslips"; // <-- ADDED (1 of 2)
 import StaffProfile from "@/components/staff/StaffProfile";
 
 const DAY_MS = 86400000;
@@ -279,6 +280,7 @@ counts.unpaidLeaveDays = unpaidLeaveDates.size;
                     counts={counts}
                 />
             }
+            payslips={<StaffPayslips />} // <-- ADDED (2 of 2)
             profile={
                 <StaffProfile
                     fullName={staff.fullName}

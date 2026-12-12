@@ -150,6 +150,7 @@ model Studio {
   profile          StudioProfile?
   review           StudioReview?
   staff            Staff[]
+  staffTasks       StaffTask[]
   payslips         Payslip[]
 
   // Attendance settings
@@ -173,6 +174,7 @@ model Admin {
   authSecret AuthSecret?
 
   approvedLeaveRequests LeaveRequest[] @relation("LeaveApprovedBy")
+  assignedStaffTasks    StaffTask[]    @relation("StaffTaskAssignedBy")
 }
 
 model SuperAdmin {
@@ -446,6 +448,7 @@ model Staff {
   leaveRequests     LeaveRequest[]
   payrollRecords    MonthlyPayroll[]
   payslips          Payslip[]
+  assignedTasks     StaffTask[]
 
   @@unique([studioId, employeeId])
   @@index([studioId, isActive])
@@ -487,14 +490,43 @@ model AttendanceRecord {
   checkIn  DateTime?
   checkOut DateTime?
 
-  notes     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  notes      String?
+  workReport String?  @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
 
   @@unique([staffId, date])
   @@index([staffId, date])
+}
+
+model StaffTask {
+  id                String @id @default(cuid())
+  studioId          String
+  staffId           String
+  assignedByAdminId String
+
+  title       String
+  description String?  @db.Text
+  taskDate    DateTime @db.Date
+
+  staffCompleted   Boolean   @default(false)
+  staffCompletedAt DateTime?
+
+  adminVerified   Boolean   @default(false)
+  adminVerifiedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  studio Studio @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  assignedByAdmin Admin @relation("StaffTaskAssignedBy", fields: [assignedByAdminId], references: [id], onDelete: Cascade)
+
+  @@index([studioId, taskDate])
+  @@index([staffId, taskDate])
 }
 
 model LeaveRequest {
