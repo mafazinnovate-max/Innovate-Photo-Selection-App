@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 
 import {
+    SplitStatCard,
     StatCard,
     btnGhost,
     btnPrimary,
@@ -17,6 +18,10 @@ import {
 } from "./ui";
 
 const RECORDS_PER_PAGE = 6;
+const EMPTY_SUMMARY = { present: 0, absent: 0, halfDay: 0, totalRecords: 0 };
+const PURPLE_TAG = "bg-[rgba(190,150,255,.16)] text-purple-300";
+const CYAN_TAG = "bg-[rgba(100,200,220,.16)] text-cyan-300";
+const ROW_TAG = `${tagBase} !px-3.5 !py-1.5 !text-[13px]`;
 
 type Attendance = {
     id: string;
@@ -63,6 +68,10 @@ type DailyHistoryItem = {
     leaveType?: string;
 };
 
+function getTodayIST() {
+    return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
 function getCurrentISTMonth() {
     const parts = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Kolkata",
@@ -89,11 +98,6 @@ function leaveName(type?: string) {
     return base === "EL" ? "Earned Leave" : "Leave";
 }
 
-function getTodayIST() {
-    return new Date().toLocaleDateString("en-CA", {
-        timeZone: "Asia/Kolkata",
-    });
-}
 
 function formatTime(value: string | null) {
     if (!value) return "—";

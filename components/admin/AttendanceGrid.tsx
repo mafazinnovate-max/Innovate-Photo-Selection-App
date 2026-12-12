@@ -6,6 +6,7 @@ import AdminLeaveRequests from "@/components/admin/AdminLeaveRequests";
 import AdminAttendanceHistory from "@/components/admin/AdminAttendanceHistory";
 import StaffPayrollAmounts from "@/components/admin/StaffPayrollAmounts";
 import AdminStaffTasks from "@/components/admin/AdminStaffTasks";
+import AdminPayslips from "@/components/admin/AdminPayslips";
 
 interface AttendanceRecord {
     date: string;
@@ -43,7 +44,7 @@ interface AttendanceTimes {
     checkOut: string | null;
 }
 
-type ActiveTab = "attendance" | "history" | "leave" | "salary" | "tasks";
+type ActiveTab = "attendance" | "history" | "leave" | "salary" | "tasks" | "payslips";
 
 const PAGE_SIZE = 8;
 
@@ -63,6 +64,7 @@ const tabs: { id: ActiveTab; icon: string; label: string }[] = [
     { id: "leave", icon: "▤", label: "Leave Requests" },
     { id: "salary", icon: "₹", label: "Salary" },
     { id: "tasks", icon: "✓", label: "Tasks" },
+    { id: "payslips", icon: "▥", label: "Payslips" },
 ];
 
 const statusLabels: Record<AttendanceStatus, string> = {
@@ -647,6 +649,8 @@ export default function AttendanceGrid({
             {activeTab === "salary" && <StaffPayrollAmounts />}
 
             {activeTab === "tasks" && <AdminStaffTasks />}
+
+            {activeTab === "payslips" && <AdminPayslips />}
 
             {activeTab === "attendance" && (
                 <>

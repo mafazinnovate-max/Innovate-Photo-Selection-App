@@ -56,20 +56,106 @@ export function StatCard({
     value,
     children,
     className = "",
+    dimZero = false,
 }: {
     tone: Tone;
     value: number | string;
     children: ReactNode;
     className?: string;
+    /** Softens a zero value so non-zero counts stand out. */
+    dimZero?: boolean;
 }) {
+    const isZero = dimZero && Number(value) === 0;
+
     return (
         <div className={`${card} ${className}`}>
             <span
                 aria-hidden="true"
                 className={`mb-auto h-2.5 w-2.5 rounded-full ${tone[t].dot}`}
             />
-            <div className={`${bigNum} ${tone[t].text}`}>{value}</div>
+            <div
+                className={`${bigNum} ${tone[t].text} ${isZero ? "opacity-[0.55]" : ""}`}
+            >
+                {value}
+            </div>
             <div className={label}>{children}</div>
+        </div>
+    );
+}
+
+/**
+ * One card, two counts. The total is the headline; the slanted meter shows
+ * only what was actually recorded (a zero side gets no segment).
+ */
+export function SplitStatCard({
+    title,
+    paid,
+    unpaid,
+    className = "",
+}: {
+    title: string;
+    paid: number;
+    unpaid: number;
+    className?: string;
+}) {
+    const total = paid + unpaid;
+    const sides = [
+        { name: "Paid", value: paid, dot: tone.g.dot },
+        { name: "Unpaid", value: unpaid, dot: tone.r.dot },
+    ];
+
+    return (
+        <div
+            role="group"
+            aria-label={`${title}: ${paid} paid, ${unpaid} unpaid`}
+            className={`${card} min-h-[164px] ${className}`}
+        >
+            <span className={label}>{title}</span>
+
+            <div className="mt-auto flex items-baseline gap-2 pt-3">
+                <span
+                    className={`${display} text-[36px] font-bold leading-none tabular-nums min-[900px]:text-[46px] ${
+                        total === 0 ? "text-[var(--sp-mu)]" : "text-[var(--sp-tx)]"
+                    }`}
+                >
+                    {total}
+                </span>
+                <span className={label}>in total</span>
+            </div>
+
+            <div aria-hidden="true" className="mt-3 flex h-3 gap-1.5 px-1">
+                {total === 0 ? (
+                    <span className="flex-1 -skew-x-[30deg] rounded-[3px] border border-dashed border-[var(--sp-mu)] opacity-40" />
+                ) : (
+                    sides
+                        .filter((side) => side.value > 0)
+                        .map((side) => (
+                            <span
+                                key={side.name}
+                                className={`-skew-x-[30deg] rounded-[3px] ${side.dot}`}
+                                style={{ flex: `${side.value} 1 0%` }}
+                            />
+                        ))
+                )}
+            </div>
+
+            <dl className="mt-3.5 flex flex-wrap justify-between gap-x-3 gap-y-1.5 border-t border-[var(--sp-b)] pt-3 text-xs min-[900px]:text-[13px]">
+                {sides.map((side) => (
+                    <div key={side.name} className="flex items-center gap-1.5">
+                        <dt className="flex items-center gap-1.5 text-[var(--sp-mu)]">
+                            <span aria-hidden="true" className={`h-[7px] w-[7px] rounded-full ${side.dot}`} />
+                            {side.name}
+                        </dt>
+                        <dd
+                            className={`font-semibold tabular-nums ${
+                                side.value === 0 ? "text-[var(--sp-mu)]" : "text-[var(--sp-tx)]"
+                            }`}
+                        >
+                            {side.value}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
         </div>
     );
 }

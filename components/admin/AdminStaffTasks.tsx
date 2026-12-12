@@ -523,10 +523,15 @@ export default function AdminStaffTasks() {
     async function handleAssignTask(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        if (!staffId || !title.trim() || !taskDate) {
-            toast.error("Please fill in all required fields.");
-            return;
-        }
+            if (
+                !staffId ||
+                !title.trim() ||
+                !description.trim() ||
+                !taskDate
+            ) {
+                toast.error("Please fill in all required fields, including description.");
+                return;
+            }
 
         setSubmitting(true);
 
@@ -1017,19 +1022,18 @@ export default function AdminStaffTasks() {
 
                             <div className="md:col-span-2">
                                 <label className="mb-2 block text-sm font-medium text-zinc-300">
-                                    Description (Optional)
+                                     Description *
                                 </label>
-                                <textarea
-                                    value={description}
-                                    onChange={(event) =>
-                                        setDescription(event.target.value)
-                                    }
-                                    placeholder="Add task details..."
-                                    rows={3}
-                                    maxLength={5000}
-                                    disabled={submitting}
-                                    className="w-full resize-y rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-violet-500"
-                                />
+                                    <textarea
+                                        value={description}
+                                        onChange={(event) => setDescription(event.target.value)}
+                                        placeholder="Add task details..."
+                                        rows={3}
+                                        maxLength={5000}
+                                        required
+                                        disabled={submitting}
+                                        className="w-full resize-y rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-violet-500"
+                                    />
                             </div>
                         </div>
 
