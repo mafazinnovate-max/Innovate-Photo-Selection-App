@@ -13,9 +13,13 @@ import {
 } from "@/lib/payslip/content";
 import { errorResponse, readJsonObject, requireAdmin } from "@/lib/payslip/api";
 
-const PAGE_SIZE = 20;
+type PayslipStatus = "DRAFT" | "PUBLISHED";
+
+const PAGE_SIZE = 10;
 
 /* GET: one page (?page=1) of payslips of the admin's own studio for one month (or one employee). */
+
+/* GET: filtered, sorted and paginated payslips for the admin's own studio. */
 export async function GET(request: Request) {
     const auth = await requireAdmin();
     if (!auth.ok) return auth.response;
@@ -23,12 +27,24 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const monthParam = url.searchParams.get("month");
     const staffIdParam = url.searchParams.get("staffId");
+    const search = (url.searchParams.get("search") ?? "").trim();
+    const statusParam = url.searchParams.get("status") ?? "ALL";
+    const sortParam = url.searchParams.get("sort") ?? "publishedAt";
+    const orderParam = url.searchParams.get("order") ?? "desc";
 
     const monthStart = monthParam ? parseMonthKey(monthParam) : null;
+
     const page = Number(url.searchParams.get("page") ?? "1");
+    const pageSize = Number(
+    url.searchParams.get("pageSize") ?? String(PAGE_SIZE),
+);
 
     if (!Number.isInteger(page) || page < 1 || page > 100_000) {
         return errorResponse("A valid page number is required.", 400);
+    }
+
+    if (![10, 20, 50, 100].includes(pageSize)) {
+        return errorResponse("Invalid page size.", 400);
     }
 
     if (monthParam && !monthStart) {
@@ -39,25 +55,113 @@ export async function GET(request: Request) {
         return errorResponse("A month or an employee is required.", 400);
     }
 
+    if (search.length > 100) {
+        return errorResponse("Search text is too long.", 400);
+    }
+
+    if (!["ALL", "DRAFT", "PUBLISHED"].includes(statusParam)) {
+        return errorResponse("Invalid payslip status.", 400);
+    }
+
+    const allowedSorts = [
+        "publishedAt",
+        "updatedAt",
+        "employeeName",
+        "netPayable",
+    ];
+
+    if (!allowedSorts.includes(sortParam)) {
+        return errorResponse("Invalid sorting option.", 400);
+    }
+
+    if (!["asc", "desc"].includes(orderParam)) {
+        return errorResponse("Invalid sorting order.", 400);
+    }
+
+    const direction = orderParam as Prisma.SortOrder;
+
     try {
-        const where = {
+        const where: Prisma.PayslipWhereInput = {
             studioId: auth.studioId,
+
             ...(monthStart ? { month: monthStart } : {}),
+
             ...(staffIdParam ? { staffId: staffIdParam } : {}),
+
+            ...(statusParam !== "ALL"
+                ? { status: statusParam as PayslipStatus }
+                : {}),
+
+            ...(search
+                ? {
+                      staff: {
+                          is: {
+                              OR: [
+                                  {
+                                      fullName: {
+                                          contains: search,
+                                          mode: "insensitive",
+                                      },
+                                  },
+                                  {
+                                      employeeId: {
+                                          contains: search,
+                                          mode: "insensitive",
+                                      },
+                                  },
+                              ],
+                          },
+                      },
+                  }
+                : {}),
         };
+
+        let orderBy: Prisma.PayslipOrderByWithRelationInput[];
+
+        switch (sortParam) {
+            case "updatedAt":
+                orderBy = [
+                    { updatedAt: direction },
+                    { id: "desc" },
+                ];
+                break;
+
+            case "employeeName":
+                orderBy = [
+                    { staff: { fullName: direction } },
+                    { id: "desc" },
+                ];
+                break;
+
+            case "netPayable":
+                orderBy = [
+                    { netPayable: direction },
+                    { updatedAt: "desc" },
+                ];
+                break;
+
+            case "publishedAt":
+            default:
+                orderBy = [
+                    {
+                        publishedAt: {
+                            sort: direction,
+                            nulls: "last",
+                        },
+                    },
+                    { updatedAt: "desc" },
+                    { id: "desc" },
+                ];
+                break;
+        }
 
         const total = await prisma.payslip.count({ where });
 
         const rows = await prisma.payslip.findMany({
             where,
-            orderBy: [
-                { staff: { employeeId: "asc" } },
-                { staffId: "asc" },
-                { month: "desc" },
-                { versionNo: "desc" },
-            ],
-            skip: (page - 1) * PAGE_SIZE,
-            take: PAGE_SIZE,
+            orderBy,
+            skip: (page - 1) * pageSize,
+            take: pageSize,
             select: {
                 id: true,
                 staffId: true,
@@ -67,13 +171,20 @@ export async function GET(request: Request) {
                 netPayable: true,
                 publishedAt: true,
                 updatedAt: true,
-                staff: { select: { fullName: true, employeeId: true } },
+                staff: {
+                    select: {
+                        fullName: true,
+                        employeeId: true,
+                    },
+                },
             },
         });
 
         return NextResponse.json({
             total,
-            totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(total / pageSize)),
             payslips: rows.map((row) => ({
                 id: row.id,
                 staffId: row.staffId,
@@ -93,6 +204,7 @@ export async function GET(request: Request) {
         return errorResponse("Unable to load payslips.", 500);
     }
 }
+
 
 /* POST: create the first draft (version 1) for one employee and one month. */
 export async function POST(request: Request) {

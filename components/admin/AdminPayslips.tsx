@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -83,7 +82,7 @@ type ApiData = Record<string, unknown> & {
 };
 
 const inputClass =
-    "w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-zinc-600 disabled:cursor-not-allowed disabled:opacity-60";
+    "w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-base [@media(pointer:fine)]:text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-zinc-600 disabled:cursor-not-allowed disabled:opacity-60";
 
 const cardClass =
     "rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5";
@@ -107,6 +106,31 @@ const EMPTY_FORM: FormState = {
     maskPanNumber: true,
     netPayable: "",
 };
+
+/* ---------------- filter options ---------------- */
+
+const STATUS_OPTIONS = [
+    { value: "ALL", label: "All" },
+    { value: "PUBLISHED", label: "Published" },
+    { value: "DRAFT", label: "Draft" },
+];
+
+const SORT_OPTIONS = [
+    { value: "publishedAt:desc", label: "Recently published" },
+    { value: "publishedAt:asc", label: "Oldest published" },
+    { value: "updatedAt:desc", label: "Recently updated" },
+    { value: "employeeName:asc", label: "Employee name (A–Z)" },
+    { value: "employeeName:desc", label: "Employee name (Z–A)" },
+    { value: "netPayable:desc", label: "Highest net payable" },
+    { value: "netPayable:asc", label: "Lowest net payable" },
+];
+
+const PAGE_SIZES = [10, 20, 50, 100];
+
+const STAFF_ENDPOINT = "/api/admin/payslips/staff";
+const MONTH_KEY = /^\d{4}-\d{2}$/;
+const DEFAULT_SORT = "publishedAt:desc";
+const DEFAULT_PAGE_SIZE = 10;
 
 async function call(url: string, init?: RequestInit) {
     try {
@@ -252,6 +276,45 @@ function MaskToggle({
     );
 }
 
+function FilterIcon() {
+    return (
+        <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            aria-hidden="true"
+        >
+            <path d="M3 5h18M6 12h12M10 19h4" />
+        </svg>
+    );
+}
+
+function FilterChip({
+    label,
+    onRemove,
+}: {
+    label: string;
+    onRemove: () => void;
+}) {
+    return (
+        <span className="inline-flex min-h-[32px] items-center gap-2 rounded-full bg-emerald-500/15 py-1 pl-3 pr-1.5 text-xs font-medium text-emerald-300">
+            {label}
+            <button
+                type="button"
+                onClick={onRemove}
+                aria-label={`Remove filter: ${label}`}
+                className="relative grid h-5 w-5 place-items-center rounded-full bg-white/10 text-emerald-100 transition after:absolute after:-inset-3 hover:bg-white/20"
+            >
+                ×
+            </button>
+        </span>
+    );
+}
+
 export default function AdminPayslips() {
     const [month, setMonth] = useState(() =>
         previousMonthKey(currentMonthKeyIST()),
@@ -260,60 +323,207 @@ export default function AdminPayslips() {
     const [staffList, setStaffList] = useState<StaffOption[]>([]);
     const [rows, setRows] = useState<PayslipRow[]>([]);
     const [loadingRows, setLoadingRows] = useState(true);
+
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
+    const [totalRows, setTotalRows] = useState(0);
+
+    // Payslip list filters. These are separate from the employee picker.
+    const [statusFilter, setStatusFilter] = useState("ALL");
+    const [sortBy, setSortBy] = useState("publishedAt");
+    const [sortOrder, setSortOrder] = useState("desc");
+    const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+
+    // Filter popover.
+    const [filterOpen, setFilterOpen] = useState(false);
+    const filterRef = useRef<HTMLDivElement>(null);
+    const filterButtonRef = useRef<HTMLButtonElement>(null);
+    const [popoverMaxHeight, setPopoverMaxHeight] = useState(480);
+
     const latestLoad = useRef(0);
+
     const [pickStaffId, setPickStaffId] = useState("");
+    const [staffSearch, setStaffSearch] = useState("");
     const [editor, setEditor] = useState<EditorState | null>(null);
     const [busy, setBusy] = useState(false);
     const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
+    const [isStaffDropdownOpen, setIsStaffDropdownOpen] = useState(false);
 
     const maxMonth = currentMonthKeyIST();
 
+    const selectedStaff = staffList.find(
+        (staff) => staff.id === pickStaffId,
+    );
+
+    const filteredStaffList = useMemo(() => {
+        const query = staffSearch.trim().toLowerCase();
+
+        if (!query) return staffList;
+
+        return staffList.filter((staff) => {
+            return (
+                staff.fullName.toLowerCase().includes(query) ||
+                staff.employeeId.toLowerCase().includes(query)
+            );
+        });
+    }, [staffList, staffSearch]);
+
     const loadRows = useCallback(async () => {
         const requestNo = ++latestLoad.current;
+
+        // Browsers without a month picker let users type a partial value.
+        if (!MONTH_KEY.test(month)) {
+            setLoadingRows(false);
+            return;
+        }
+
         setLoadingRows(true);
 
+        const params = new URLSearchParams({
+            month,
+            page: String(page),
+            pageSize: String(pageSize),
+            search: "",
+            status: statusFilter,
+            sort: sortBy,
+            order: sortOrder,
+        });
+
+        if (pickStaffId) params.set("staffId", pickStaffId);
+
         const { ok, data } = await call(
-            `/api/admin/payslips?month=${encodeURIComponent(month)}&page=${page}`,
+            `/api/admin/payslips?${params.toString()}`,
         );
 
-        // A newer month/page request has replaced this one.
+        // Ignore an older request if newer filters have been selected.
         if (requestNo !== latestLoad.current) return;
 
         if (ok) {
-            const pages = (data.totalPages as number) ?? 1;
+            const pages = Math.max(1, Number(data.totalPages) || 1);
 
-            // The page emptied (for example a draft was discarded): step back.
             if (page > pages) {
                 setPage(pages);
                 return;
             }
 
             setTotalPages(pages);
+            setTotalRows(Number(data.total) || 0);
             setRows((data.payslips as PayslipRow[]) ?? []);
         } else {
+            setRows([]);
+            setTotalRows(0);
             toast.error(data.error ?? "Unable to load payslips.");
         }
 
         setLoadingRows(false);
-    }, [month, page]);
-
-    useEffect(() => {
-        void (async () => {
-            const { ok, data } = await call("/api/admin/payslips/staff");
-
-            if (ok) {
-                setStaffList((data.staff as StaffOption[]) ?? []);
-            } else {
-                toast.error(data.error ?? "Unable to load employees.");
-            }
-        })();
-    }, []);
+    }, [month, page, pageSize, statusFilter, sortBy, sortOrder, pickStaffId]);
 
     useEffect(() => {
         void loadRows();
     }, [loadRows]);
+
+    useEffect(() => {
+        void (async () => {
+            const { ok, data } = await call(STAFF_ENDPOINT);
+
+            if (ok) setStaffList((data.staff as StaffOption[]) ?? []);
+            else {
+                toast.error(data.error ?? "Unable to load employees.", {
+                    toastId: "staff-load-error",
+                });
+            }
+        })();
+    }, []);
+
+    /* ---------------- filter popover helpers ---------------- */
+
+    const sortValue = `${sortBy}:${sortOrder}`;
+
+    const sortLabel =
+        SORT_OPTIONS.find((option) => option.value === sortValue)?.label ??
+        "";
+
+    const statusActive = statusFilter !== "ALL";
+    const sortActive = sortValue !== DEFAULT_SORT;
+    const sizeActive = pageSize !== DEFAULT_PAGE_SIZE;
+
+    const activeCount =
+        Number(statusActive) + Number(sortActive) + Number(sizeActive);
+
+    function resetStatus() {
+        setStatusFilter("ALL");
+        setPage(1);
+    }
+
+    function resetSort() {
+        setSortBy("publishedAt");
+        setSortOrder("desc");
+        setPage(1);
+    }
+
+    function resetPageSize() {
+        setPageSize(DEFAULT_PAGE_SIZE);
+        setPage(1);
+    }
+
+    function clearFilters() {
+        resetStatus();
+        resetSort();
+        resetPageSize();
+    }
+
+    // Close the popover on outside click or Esc.
+    useEffect(() => {
+        if (!filterOpen) return;
+
+        const onPointerDown = (event: PointerEvent) => {
+            if (!filterRef.current?.contains(event.target as Node)) {
+                setFilterOpen(false);
+            }
+        };
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setFilterOpen(false);
+                filterButtonRef.current?.focus();
+            }
+        };
+
+        document.addEventListener("pointerdown", onPointerDown);
+        document.addEventListener("keydown", onKeyDown);
+
+        return () => {
+            document.removeEventListener("pointerdown", onPointerDown);
+            document.removeEventListener("keydown", onKeyDown);
+        };
+    }, [filterOpen]);
+
+    // Keep the popover inside the visible screen; its body scrolls if needed.
+    useEffect(() => {
+        if (!filterOpen) return;
+
+        const fit = () => {
+            const rect = filterButtonRef.current?.getBoundingClientRect();
+
+            if (!rect) return;
+
+            setPopoverMaxHeight(
+                Math.min(
+                    560,
+                    Math.max(260, window.innerHeight - rect.bottom - 16),
+                ),
+            );
+        };
+
+        fit();
+        window.addEventListener("resize", fit);
+        window.addEventListener("scroll", fit, true);
+
+        return () => {
+            window.removeEventListener("resize", fit);
+            window.removeEventListener("scroll", fit, true);
+        };
+    }, [filterOpen]);
 
     const dirty = useMemo(() => {
         if (!editor || editor.status === "PUBLISHED") return false;
@@ -344,7 +554,10 @@ export default function AdminPayslips() {
         editor?.status === "PUBLISHED" &&
         editor.versions[0]?.id === editor.id;
 
-    function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
+    function setField<K extends keyof FormState>(
+        key: K,
+        value: FormState[K],
+    ) {
         setEditor((current) =>
             current
                 ? {
@@ -404,7 +617,9 @@ export default function AdminPayslips() {
             status: payslip.status,
             form,
             savedForm: JSON.stringify(form),
-            versions: (data.versions as VersionRow[]) ?? [],
+            versions: [...((data.versions as VersionRow[]) ?? [])].sort(
+                (a, b) => b.versionNo - a.versionNo,
+            ),
         });
     }
 
@@ -416,18 +631,20 @@ export default function AdminPayslips() {
 
         setBusy(true);
 
-        // Ask the server: the list on screen holds only one page.
+        // Check the server because the visible list contains only one page.
         const found = await call(
             `/api/admin/payslips?month=${encodeURIComponent(month)}&staffId=${encodeURIComponent(pickStaffId)}`,
         );
 
         if (!found.ok) {
             setBusy(false);
-            toast.error(found.data.error ?? "Unable to check existing payslips.");
+            toast.error(
+                found.data.error ?? "Unable to check existing payslips.",
+            );
             return;
         }
 
-        const existing = (found.data.payslips as PayslipRow[])[0];
+        const existing = (found.data.payslips as PayslipRow[] | undefined)?.[0];
 
         if (existing) {
             toast.info(
@@ -488,7 +705,7 @@ export default function AdminPayslips() {
         });
     }
 
-    /** Saves the draft and returns its id (or null on failure). */
+    /** Saves the draft and returns its id, or null on failure. */
     async function saveDraft(): Promise<string | null> {
         if (!editor || editor.status === "PUBLISHED") {
             return editor?.id ?? null;
@@ -497,7 +714,8 @@ export default function AdminPayslips() {
         setBusy(true);
         toast.dismiss();
 
-        const payload = formToPayload(editor.form);
+        const snapshot = editor.form;
+        const payload = formToPayload(snapshot);
         const isNew = editor.id === null;
 
         const { ok, data } = isNew
@@ -531,7 +749,7 @@ export default function AdminPayslips() {
                       ...current,
                       id,
                       status: "DRAFT",
-                      savedForm: JSON.stringify(editor.form),
+                      savedForm: JSON.stringify(snapshot),
                       versions: isNew
                           ? [
                                 {
@@ -734,7 +952,7 @@ export default function AdminPayslips() {
 
     if (editor) {
         return (
-            <section className="min-w-0 space-y-5">
+            <section className="mx-auto w-full min-w-0 max-w-6xl space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <button
                         type="button"
@@ -765,7 +983,7 @@ export default function AdminPayslips() {
                 </div>
 
                 <div className={cardClass}>
-                    <h2 className="text-lg font-semibold text-white">
+                    <h2 className="break-words text-lg font-semibold text-white">
                         {editor.staffName}
                     </h2>
 
@@ -805,7 +1023,7 @@ export default function AdminPayslips() {
                                             ? setConfirm("leave")
                                             : void openPayslip(version.id)
                                     }
-                                    className={`rounded-xl border px-4 py-2 text-sm transition disabled:cursor-default ${
+                                    className={`min-h-[44px] rounded-xl border px-4 py-2 text-sm transition disabled:cursor-default ${
                                         version.id === editor.id
                                             ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-200"
                                             : "border-zinc-700 text-zinc-300 hover:bg-zinc-800"
@@ -826,7 +1044,7 @@ export default function AdminPayslips() {
                         Employment and bank details
                     </p>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="grid gap-4 md:grid-cols-2">
                         <Field label="Department">
                             <input
                                 className={inputClass}
@@ -864,51 +1082,55 @@ export default function AdminPayslips() {
                         </Field>
 
                         <div className="min-w-0">
-                        <Field label="Account number">
-                            <input
-                                className={inputClass}
-                                value={editor.form.accountNumber}
-                                onChange={(event) =>
-                                    setField("accountNumber", event.target.value)
-                                }
-                                disabled={readOnly || busy}
-                                inputMode="numeric"
-                                autoComplete="off"
-                                maxLength={30}
-                            />
-                        </Field>
+                            <Field label="Account number">
+                                <input
+                                    className={inputClass}
+                                    value={editor.form.accountNumber}
+                                    onChange={(event) =>
+                                        setField("accountNumber", event.target.value)
+                                    }
+                                    disabled={readOnly || busy}
+                                    inputMode="numeric"
+                                    autoComplete="off"
+                                    maxLength={30}
+                                />
+                            </Field>
 
-                        <MaskToggle
-                            label="Mask account number in PDF (show last 4 only)"
-                            checked={editor.form.maskAccountNumber}
-                            disabled={readOnly || busy}
-                            onChange={(checked) => setField("maskAccountNumber", checked)}
-                        />
+                            <MaskToggle
+                                label="Mask account number in PDF (show last 4 only)"
+                                checked={editor.form.maskAccountNumber}
+                                disabled={readOnly || busy}
+                                onChange={(checked) =>
+                                    setField("maskAccountNumber", checked)
+                                }
+                            />
                         </div>
 
                         <div className="min-w-0">
-                        <Field label="PAN number">
-                            <input
-                                className={inputClass}
-                                value={editor.form.panNumber}
-                                onChange={(event) =>
-                                    setField(
-                                        "panNumber",
-                                        event.target.value.toUpperCase(),
-                                    )
-                                }
-                                disabled={readOnly || busy}
-                                autoComplete="off"
-                                maxLength={12}
-                            />
-                        </Field>
+                            <Field label="PAN number">
+                                <input
+                                    className={inputClass}
+                                    value={editor.form.panNumber}
+                                    onChange={(event) =>
+                                        setField(
+                                            "panNumber",
+                                            event.target.value.toUpperCase(),
+                                        )
+                                    }
+                                    disabled={readOnly || busy}
+                                    autoComplete="off"
+                                    maxLength={12}
+                                />
+                            </Field>
 
-                        <MaskToggle
-                            label="Mask PAN in PDF (show last 4 only)"
-                            checked={editor.form.maskPanNumber}
-                            disabled={readOnly || busy}
-                            onChange={(checked) => setField("maskPanNumber", checked)}
-                        />
+                            <MaskToggle
+                                label="Mask PAN in PDF (show last 4 only)"
+                                checked={editor.form.maskPanNumber}
+                                disabled={readOnly || busy}
+                                onChange={(checked) =>
+                                    setField("maskPanNumber", checked)
+                                }
+                            />
                         </div>
                     </div>
                 </div>
@@ -935,14 +1157,14 @@ export default function AdminPayslips() {
                             Amount in words
                         </p>
 
-                        <p className="mt-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-200">
+                        <p className="mt-1.5 break-words rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-200">
                             {amountWords ||
                                 "Enter a valid amount to see it in words."}
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
+                <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:justify-end">
                     {!readOnly && (
                         <>
                             {editor.status === "DRAFT" ||
@@ -978,7 +1200,7 @@ export default function AdminPayslips() {
                         type="button"
                         onClick={() => void openPdf("inline")}
                         disabled={busy}
-                        className={ghostBtn}
+                        className={`${ghostBtn} ${readOnly ? "" : "col-span-2"}`}
                     >
                         Preview PDF
                     </button>
@@ -999,7 +1221,7 @@ export default function AdminPayslips() {
                             type="button"
                             onClick={() => setConfirm("publish")}
                             disabled={busy}
-                            className={primaryBtn}
+                            className={`${primaryBtn} col-span-2`}
                         >
                             Publish
                         </button>
@@ -1010,7 +1232,7 @@ export default function AdminPayslips() {
                             type="button"
                             onClick={() => setConfirm("new-version")}
                             disabled={busy}
-                            className={primaryBtn}
+                            className={`${primaryBtn} col-span-2`}
                         >
                             Create corrected version
                         </button>
@@ -1036,50 +1258,344 @@ export default function AdminPayslips() {
     /* ---------------- list ---------------- */
 
     return (
-        <section className="min-w-0 space-y-5">
-            <div
-                className={`${cardClass} grid gap-4 sm:grid-cols-[200px_1fr_auto] sm:items-end`}
-            >
-                <Field label="Payslip month">
-                    <input
-                        className={inputClass}
-                        type="month"
-                        value={month}
-                        max={maxMonth}
-                        onChange={(event) =>
-                            event.target.value &&
-                            (setMonth(event.target.value), setPage(1))
-                        }
-                    />
-                </Field>
+        <section className="mx-auto w-full min-w-0 max-w-6xl space-y-5">
+            <div className={cardClass}>
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[200px_minmax(0,1fr)_auto_auto] xl:items-end">
+                    <Field label="Payslip month">
+                        <input
+                            className={`${inputClass} block min-h-[46px] min-w-0 appearance-none [color-scheme:dark]`}
+                            type="month"
+                            placeholder="YYYY-MM"
+                            pattern="\d{4}-\d{2}"
+                            value={month}
+                            max={maxMonth}
+                            onChange={(event) => {
+                                if (event.target.value) {
+                                    setMonth(event.target.value);
+                                    setPage(1);
+                                }
+                            }}
+                        />
+                    </Field>
 
-                <Field label="Employee">
-                    <select
-                        className={inputClass}
-                        value={pickStaffId}
-                        onChange={(event) =>
-                            setPickStaffId(event.target.value)
-                        }
+                    <div className="relative min-w-0">
+                        <Field label="Employee">
+                            <input
+                                type="text"
+                                role="combobox"
+                                aria-expanded={isStaffDropdownOpen}
+                                aria-controls="staff-listbox"
+                                aria-autocomplete="list"
+                                className={inputClass}
+                                value={
+                                    isStaffDropdownOpen
+                                        ? staffSearch
+                                        : selectedStaff
+                                          ? `${selectedStaff.fullName} (${selectedStaff.employeeId})`
+                                          : ""
+                                }
+                                placeholder="Search by name or employee ID..."
+                                onFocus={() => {
+                                    setStaffSearch("");
+                                    setIsStaffDropdownOpen(true);
+                                }}
+                                onChange={(event) => {
+                                    setStaffSearch(event.target.value);
+                                    setPickStaffId("");
+                                    setIsStaffDropdownOpen(true);
+                                }}
+                                onBlur={() => setIsStaffDropdownOpen(false)}
+                                onKeyDown={(event) => {
+                                    if (event.key === "Escape") {
+                                        setIsStaffDropdownOpen(false);
+                                    } else if (
+                                        event.key === "Enter" &&
+                                        isStaffDropdownOpen &&
+                                        filteredStaffList[0]
+                                    ) {
+                                        // shortcut: Enter picks the first match, add arrow-key navigation if staff lists get long.
+                                        event.preventDefault();
+                                        setPickStaffId(filteredStaffList[0].id);
+                                        setStaffSearch("");
+                                        setIsStaffDropdownOpen(false);
+                                    }
+                                }}
+                            />
+                        </Field>
+
+                        {isStaffDropdownOpen && (
+                            <div
+                                id="staff-listbox"
+                                role="listbox"
+                                className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[min(15rem,40dvh)] overscroll-contain overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-900 shadow-xl"
+                            >
+                                {filteredStaffList.length > 0 ? (
+                                    filteredStaffList.map((staff) => (
+                                        <button
+                                            key={staff.id}
+                                            type="button"
+                                            role="option"
+                                            aria-selected={staff.id === pickStaffId}
+                                            className="w-full px-4 py-3 text-left text-sm text-white transition hover:bg-zinc-800"
+                                            onPointerDown={(event) =>
+                                                event.preventDefault()
+                                            }
+                                            onClick={() => {
+                                                setPickStaffId(staff.id);
+                                                setStaffSearch("");
+                                                setIsStaffDropdownOpen(false);
+                                            }}
+                                        >
+                                            {staff.fullName} ({staff.employeeId})
+                                            {!staff.isActive && " – inactive"}
+                                        </button>
+                                    ))
+                                ) : (
+                                    <p className="px-4 py-3 text-sm text-zinc-400">
+                                        No employees found.
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Filter + Create sit side by side on small screens */}
+                    <div className="flex gap-3 sm:col-span-2 xl:contents">
+                    <div ref={filterRef} className="relative">
+                        <button
+                            ref={filterButtonRef}
+                            type="button"
+                            aria-haspopup="dialog"
+                            aria-expanded={filterOpen}
+                            onClick={() => setFilterOpen((open) => !open)}
+                            className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border bg-zinc-950 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 ${
+                                filterOpen
+                                    ? "border-emerald-400"
+                                    : "border-zinc-700"
+                            }`}
+                        >
+                            <FilterIcon />
+                            Filter
+                            {activeCount > 0 && (
+                                <span className="grid h-5 min-w-[20px] place-items-center rounded-full bg-emerald-500 px-1 text-xs font-bold text-zinc-950">
+                                    {activeCount}
+                                </span>
+                            )}
+                        </button>
+
+                        {filterOpen && (
+                            <>
+                                <div
+                                    aria-hidden="true"
+                                    onClick={() => setFilterOpen(false)}
+                                    className="fixed inset-0 z-50 bg-black/60 xl:hidden"
+                                />
+                                <div
+                                    role="dialog"
+                                    aria-label="Filter payslips"
+                                    style={{ "--pop-max": `${popoverMaxHeight}px` } as React.CSSProperties}
+                                    className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[85dvh] flex-col rounded-t-2xl border border-zinc-700 bg-zinc-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl shadow-black/50 sm:mx-auto sm:max-w-md xl:absolute xl:inset-x-auto xl:bottom-auto xl:right-0 xl:top-full xl:z-40 xl:mt-2 xl:max-h-[var(--pop-max)] xl:w-[340px] xl:rounded-2xl"
+                                >
+                                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+                                    <div>
+                                        <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                                            Status
+                                        </p>
+
+                                        <div className="flex flex-wrap gap-2">
+                                            {STATUS_OPTIONS.map((option) => (
+                                                <button
+                                                    key={option.value}
+                                                    type="button"
+                                                    aria-pressed={
+                                                        statusFilter ===
+                                                        option.value
+                                                    }
+                                                    onClick={() => {
+                                                        setStatusFilter(
+                                                            option.value,
+                                                        );
+                                                        setPage(1);
+                                                    }}
+                                                    className={`min-h-[44px] rounded-full border px-3.5 xl:min-h-[36px] text-sm font-medium transition ${
+                                                        statusFilter ===
+                                                        option.value
+                                                            ? "border-emerald-400 bg-emerald-500/15 text-emerald-300"
+                                                            : "border-zinc-700 text-zinc-200 hover:bg-zinc-800"
+                                                    }`}
+                                                >
+                                                    {option.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                                            Sort by
+                                        </p>
+
+                                        <div
+                                            role="radiogroup"
+                                            aria-label="Sort by"
+                                        >
+                                            {SORT_OPTIONS.map((option) => {
+                                                const selected =
+                                                    sortValue === option.value;
+
+                                                return (
+                                                    <button
+                                                        key={option.value}
+                                                        type="button"
+                                                        role="radio"
+                                                        aria-checked={selected}
+                                                        onClick={() => {
+                                                            const [sort, order] =
+                                                                option.value.split(
+                                                                    ":",
+                                                                );
+
+                                                            setSortBy(sort);
+                                                            setSortOrder(order);
+                                                            setPage(1);
+                                                        }}
+                                                        className={`flex min-h-[44px] w-full items-center gap-3 rounded-lg px-2.5 xl:min-h-[36px] text-left text-sm text-zinc-200 transition hover:bg-zinc-800 ${
+                                                            selected
+                                                                ? "bg-white/5"
+                                                                : ""
+                                                        }`}
+                                                    >
+                                                        <span
+                                                            className={`h-4 w-4 shrink-0 rounded-full border-2 ${
+                                                                selected
+                                                                    ? "border-emerald-400 bg-emerald-400 shadow-[inset_0_0_0_3px_#18181b]"
+                                                                    : "border-zinc-500"
+                                                            }`}
+                                                        />
+                                                        {option.label}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                                            Records per page
+                                        </p>
+
+                                        <div className="grid grid-cols-4 gap-1 rounded-xl bg-zinc-950 p-1">
+                                            {PAGE_SIZES.map((size) => (
+                                                <button
+                                                    key={size}
+                                                    type="button"
+                                                    aria-pressed={
+                                                        pageSize === size
+                                                    }
+                                                    onClick={() => {
+                                                        setPageSize(size);
+                                                        setPage(1);
+                                                    }}
+                                                    className={`min-h-[44px] rounded-lg text-sm font-medium transition xl:min-h-[36px] ${
+                                                        pageSize === size
+                                                            ? "bg-zinc-700 text-white"
+                                                            : "text-zinc-400 hover:text-white"
+                                                    }`}
+                                                >
+                                                    {size}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="mt-4 flex shrink-0 items-center justify-between border-t border-zinc-800 pt-4">
+                                    <button
+                                        type="button"
+                                        onClick={clearFilters}
+                                        disabled={activeCount === 0}
+                                        className="min-h-[44px] py-2 text-sm font-medium text-zinc-400 underline transition hover:text-white disabled:no-underline disabled:opacity-40"
+                                    >
+                                        Clear all
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setFilterOpen(false);
+                                            filterButtonRef.current?.focus();
+                                        }}
+                                        className="min-h-[44px] rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
+                                    >
+                                        Show {totalRows} result
+                                        {totalRows === 1 ? "" : "s"}
+                                    </button>
+                                </div>
+                                </div>
+                            </>
+                        )}
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => void startForStaff()}
+                        disabled={busy || !pickStaffId}
+                        className={`${primaryBtn} flex-1 lg:flex-none`}
                     >
-                        <option value="">Select an employee</option>
+                        {busy ? "Please wait…" : "Create / open payslip"}
+                    </button>
+                    </div>
+                </div>
 
-                        {staffList.map((staff) => (
-                            <option key={staff.id} value={staff.id}>
-                                {staff.fullName} ({staff.employeeId})
-                                {staff.isActive ? "" : " – inactive"}
-                            </option>
-                        ))}
-                    </select>
-                </Field>
+                {/* Active filters + result count */}
+                <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-5">
+                    {statusActive && (
+                        <FilterChip
+                            label={`Status: ${
+                                STATUS_OPTIONS.find(
+                                    (option) => option.value === statusFilter,
+                                )?.label ?? statusFilter
+                            }`}
+                            onRemove={resetStatus}
+                        />
+                    )}
 
-                <button
-                    type="button"
-                    onClick={() => void startForStaff()}
-                    disabled={busy || !pickStaffId}
-                    className={primaryBtn}
-                >
-                    {busy ? "Please wait…" : "Create / open payslip"}
-                </button>
+                    {sortActive && (
+                        <FilterChip
+                            label={`Sort: ${sortLabel}`}
+                            onRemove={resetSort}
+                        />
+                    )}
+
+                    {sizeActive && (
+                        <FilterChip
+                            label={`${pageSize} per page`}
+                            onRemove={resetPageSize}
+                        />
+                    )}
+
+                    <p className="ml-auto text-sm text-zinc-400">
+                        {totalRows} payslip{totalRows === 1 ? "" : "s"} found
+                    </p>
+                </div>
+            </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="min-w-0 break-words text-lg font-semibold text-white">
+                    {selectedStaff
+                        ? `Payslips for ${selectedStaff.fullName}`
+                        : "Recent payslips"}
+                </h2>
+
+                {selectedStaff && (
+                    <button
+                        type="button"
+                        onClick={() => setPickStaffId("")}
+                        className={ghostBtn}
+                    >
+                        Show all
+                    </button>
+                )}
             </div>
 
             {loadingRows ? (
@@ -1088,20 +1604,25 @@ export default function AdminPayslips() {
                 </div>
             ) : rows.length === 0 ? (
                 <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 px-4 py-12 text-center">
-                    <p className="text-sm font-medium text-white">
-                        No payslips for {monthLabel(month)}
-                    </p>
-
-                    <p className="mt-1 text-sm text-zinc-400">
-                        Pick an employee above to create one.
-                    </p>
+                        <p className="text-sm font-medium text-white">
+                            {selectedStaff
+                                ? `No payslip details for ${selectedStaff.fullName} in ${monthLabel(month)}`
+                                : "No matching payslips found"}
+                        </p>
+                        <p className="mt-1 text-sm text-zinc-400">
+                            {statusActive
+                                ? "Try clearing the status filter."
+                                : selectedStaff
+                                ? "Use Create / open payslip to make one."
+                                : "Try changing your filters, or select another month."}
+                        </p>
                 </div>
             ) : (
                 <div className="space-y-3">
                     {rows.map((row) => (
                         <div
                             key={row.id}
-                            className="flex flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+                            className="flex flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 sm:p-5 md:flex-row md:items-center md:justify-between"
                         >
                             <div className="min-w-0">
                                 <p className="truncate font-semibold text-white">
@@ -1116,7 +1637,7 @@ export default function AdminPayslips() {
                                 </p>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-3">
+                            <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-end">
                                 <span className="text-sm font-semibold tabular-nums text-white">
                                     {formatMoney(row.netPayable)}
                                 </span>
@@ -1127,7 +1648,7 @@ export default function AdminPayslips() {
                                     type="button"
                                     onClick={() => void openPayslip(row.id)}
                                     disabled={busy}
-                                    className={ghostBtn}
+                                    className={`${ghostBtn} ml-auto md:ml-0`}
                                 >
                                     {row.status === "DRAFT"
                                         ? "Edit"
@@ -1146,20 +1667,23 @@ export default function AdminPayslips() {
                 >
                     <button
                         type="button"
-                        onClick={() => setPage(page - 1)}
+                        onClick={() => setPage((current) => current - 1)}
                         disabled={loadingRows || page <= 1}
                         className={ghostBtn}
                     >
                         Previous
                     </button>
 
-                    <span className="text-sm text-zinc-400">
+                    <span className="text-center text-sm text-zinc-400">
                         Page {page} of {totalPages}
+                        <span className="block text-xs text-zinc-500">
+                            {totalRows} total records
+                        </span>
                     </span>
 
                     <button
                         type="button"
-                        onClick={() => setPage(page + 1)}
+                        onClick={() => setPage((current) => current + 1)}
                         disabled={loadingRows || page >= totalPages}
                         className={ghostBtn}
                     >

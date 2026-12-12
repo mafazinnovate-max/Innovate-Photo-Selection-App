@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
@@ -59,7 +60,10 @@ export async function GET() {
     });
 
     if (!staff) {
-        return NextResponse.json({ error: "Staff account is inactive" }, { status: 403 });
+        return NextResponse.json(
+            { error: "Staff account is inactive" },
+            { status: 403 },
+        );
     }
 
     const today = toAttendanceDate(getTodayIST());
@@ -77,6 +81,7 @@ export async function GET() {
             status: true,
             checkIn: true,
             checkOut: true,
+            workReport: true,
         },
     });
 
@@ -101,7 +106,10 @@ export async function POST(request: Request) {
     });
 
     if (!staff) {
-        return NextResponse.json({ error: "Staff account is inactive" }, { status: 403 });
+        return NextResponse.json(
+            { error: "Staff account is inactive" },
+            { status: 403 },
+        );
     }
 
     let body: unknown;
@@ -128,6 +136,27 @@ export async function POST(request: Request) {
     }
 
     const action = body.action;
+
+    let workReport: string | null = null;
+
+    if (action === "check-out") {
+        if (!("workReport" in body) || typeof body.workReport !== "string") {
+            return NextResponse.json(
+                { error: "Please enter your daily work report before checking out." },
+                { status: 400 },
+            );
+        }
+
+        workReport = body.workReport.trim();
+
+        if (!workReport) {
+            return NextResponse.json(
+                { error: "Work report is required before checking out." },
+                { status: 400 },
+            );
+        }
+    }
+
     const today = toAttendanceDate(getTodayIST());
     const now = new Date();
 
@@ -148,30 +177,31 @@ export async function POST(request: Request) {
                 },
             });
 
-// Prevent attendance actions only on approved full-day leave dates.
-const approvedLeaves = await tx.leaveRequest.findMany({
-    where: {
-        staffId: staff.id,
-        status: "APPROVED",
-        startDate: {
-            lte: today,
-        },
-        endDate: {
-            gte: today,
-        },
-    },
-    select: {
-        leaveType: true,
-    },
-});
+            // Prevent attendance actions only on approved full-day leave dates.
+            const approvedLeaves = await tx.leaveRequest.findMany({
+                where: {
+                    staffId: staff.id,
+                    status: "APPROVED",
+                    startDate: {
+                        lte: today,
+                    },
+                    endDate: {
+                        gte: today,
+                    },
+                },
+                select: {
+                    leaveType: true,
+                },
+            });
 
-const hasApprovedFullDayLeave = approvedLeaves.some(
-    (leave) => !leave.leaveType.endsWith("_HALF"),
-);
+            const hasApprovedFullDayLeave = approvedLeaves.some(
+                (leave) => !leave.leaveType.endsWith("_HALF"),
+            );
 
-if (hasApprovedFullDayLeave) {
-    throw new Error("APPROVED_LEAVE");
-}
+            if (hasApprovedFullDayLeave) {
+                throw new Error("APPROVED_LEAVE");
+            }
+
             if (action === "check-in") {
                 if (
                     existing &&
@@ -195,6 +225,7 @@ if (hasApprovedFullDayLeave) {
                             status: true,
                             checkIn: true,
                             checkOut: true,
+                            workReport: true,
                         },
                     });
                 }
@@ -212,6 +243,7 @@ if (hasApprovedFullDayLeave) {
                         status: true,
                         checkIn: true,
                         checkOut: true,
+                        workReport: true,
                     },
                 });
             }
@@ -230,13 +262,17 @@ if (hasApprovedFullDayLeave) {
 
             return tx.attendanceRecord.update({
                 where: { id: existing.id },
-                data: { checkOut: now },
+                data: {
+                    checkOut: now,
+                    workReport,
+                },
                 select: {
                     id: true,
                     date: true,
                     status: true,
                     checkIn: true,
                     checkOut: true,
+                    workReport: true,
                 },
             });
         });
@@ -245,12 +281,10 @@ if (hasApprovedFullDayLeave) {
     } catch (error) {
         if (error instanceof Error) {
             const messages: Record<string, { error: string; status: number }> = {
-
                 APPROVED_LEAVE: {
-    error: "Your leave has been approved for today. Attendance actions are not allowed.",
-    status: 409,
-},
-
+                    error: "Your leave has been approved for today. Attendance actions are not allowed.",
+                    status: 409,
+                },
                 ADMIN_MARKED_ATTENDANCE: {
                     error: "Admin has already marked your attendance. Please contact your admin.",
                     status: 409,
