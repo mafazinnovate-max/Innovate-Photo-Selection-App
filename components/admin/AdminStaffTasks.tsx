@@ -160,28 +160,28 @@ function StaffDirectory({
     loading: boolean;
     emptyMessage: string;
 }) {
-   const filteredStaff = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const filteredStaff = useMemo(() => {
+        const query = search.trim().toLowerCase();
 
-    return staff
-        .filter((member) => {
-            if (!query) return true;
+        return staff
+            .filter((member) => {
+                if (!query) return true;
 
-            return (
-                member.fullName.toLowerCase().includes(query) ||
-                (member.employeeId || "").toLowerCase().includes(query)
-            );
-        })
-        .sort((a, b) => {
-            if (!a.employeeId) return 1;
-            if (!b.employeeId) return -1;
+                return (
+                    member.fullName.toLowerCase().includes(query) ||
+                    (member.employeeId || "").toLowerCase().includes(query)
+                );
+            })
+            .sort((a, b) => {
+                if (!a.employeeId) return 1;
+                if (!b.employeeId) return -1;
 
-            return a.employeeId.localeCompare(b.employeeId, undefined, {
-                numeric: true,
-                sensitivity: "base",
+                return a.employeeId.localeCompare(b.employeeId, undefined, {
+                    numeric: true,
+                    sensitivity: "base",
+                });
             });
-        });
-}, [staff, search]);
+    }, [staff, search]);
 
     const totalPages = Math.max(
         1,
@@ -244,13 +244,13 @@ function StaffDirectory({
                             key={member.id}
                             type="button"
                             onClick={() => onSelect(member)}
-                          className={`min-w-0 rounded-xl border p-4 text-left transition ${
-    member.isActive === false
-        ? "border-amber-500/50 bg-amber-500/10 hover:border-amber-400"
-        : selectedStaffId === member.id
-          ? "border-violet-500 bg-violet-500/10"
-          : "border-zinc-800 bg-zinc-950 hover:border-zinc-600 hover:bg-zinc-800/70"
-}`}
+                            className={`min-w-0 rounded-xl border p-4 text-left transition ${
+                                member.isActive === false
+                                    ? "border-amber-500/50 bg-amber-500/10 hover:border-amber-400"
+                                    : selectedStaffId === member.id
+                                      ? "border-violet-500 bg-violet-500/10"
+                                      : "border-zinc-800 bg-zinc-950 hover:border-zinc-600 hover:bg-zinc-800/70"
+                            }`}
                         >
                             <div className="flex items-center gap-3">
                                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-sm font-bold text-violet-300">
@@ -270,11 +270,10 @@ function StaffDirectory({
                                 </div>
 
                                 {member.isActive === false && (
-    <span className="shrink-0 rounded-full border border-amber-500/40 bg-amber-500/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-300">
-        Inactive
-    </span>
-)}
-                                
+                                    <span className="shrink-0 rounded-full border border-amber-500/40 bg-amber-500/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-300">
+                                        Inactive
+                                    </span>
+                                )}
                             </div>
 
                             {member.designation && (
@@ -314,13 +313,28 @@ export default function AdminStaffTasks() {
     const [submitting, setSubmitting] = useState(false);
     const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
 
+    const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
+    const [deletingTasks, setDeletingTasks] = useState(false);
+
+    const [selectedReportIds, setSelectedReportIds] = useState<string[]>([]);
+    const [deletingReports, setDeletingReports] = useState(false);
+
+    const [deleteConfirmation, setDeleteConfirmation] = useState<{
+        type: "tasks" | "reports";
+        count: number;
+        staffName: string;
+    } | null>(null);
+
     const [staffId, setStaffId] = useState("");
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
     const [taskDate, setTaskDate] = useState(getTodayDate());
 
-    const [selectedTaskStaff, setSelectedTaskStaff] = useState<Staff | null>(null);
-    const [selectedReportStaff, setSelectedReportStaff] = useState<Staff | null>(null);
+    const [selectedTaskStaff, setSelectedTaskStaff] = useState<Staff | null>(
+        null,
+    );
+    const [selectedReportStaff, setSelectedReportStaff] =
+        useState<Staff | null>(null);
 
     const [taskSearch, setTaskSearch] = useState("");
     const [reportSearch, setReportSearch] = useState("");
@@ -422,6 +436,7 @@ export default function AdminStaffTasks() {
 
                 if (!cancelled) {
                     setReports(data.reports || []);
+                    setSelectedReportIds([]);
                     setReportPage(1);
                 }
             } catch (error) {
@@ -432,6 +447,7 @@ export default function AdminStaffTasks() {
                             : "Unable to load work reports.",
                     );
                     setReports([]);
+                    setSelectedReportIds([]);
                 }
             } finally {
                 if (!cancelled) {
@@ -611,7 +627,222 @@ export default function AdminStaffTasks() {
         }
     }
 
+    function toggleTaskSelection(taskId: string) {
+        setSelectedTaskIds((current) =>
+            current.includes(taskId)
+                ? current.filter((id) => id !== taskId)
+                : [...current, taskId],
+        );
+    }
+
+    function toggleAllTaskSelection() {
+        if (selectedTasks.length === 0) return;
+
+        const matchingIds = selectedTasks.map((task) => task.id);
+        const allSelected = matchingIds.every((id) =>
+            selectedTaskIds.includes(id),
+        );
+
+        setSelectedTaskIds((current) =>
+            allSelected
+                ? current.filter((id) => !matchingIds.includes(id))
+                : Array.from(new Set([...current, ...matchingIds])),
+        );
+    }
+
+    function toggleReportSelection(reportId: string) {
+        setSelectedReportIds((current) =>
+            current.includes(reportId)
+                ? current.filter((id) => id !== reportId)
+                : [...current, reportId],
+        );
+    }
+
+    function toggleAllReportSelection() {
+        if (reports.length === 0) return;
+
+        const matchingIds = reports.map((report) => report.id);
+        const allSelected = matchingIds.every((id) =>
+            selectedReportIds.includes(id),
+        );
+
+        setSelectedReportIds((current) =>
+            allSelected
+                ? current.filter((id) => !matchingIds.includes(id))
+                : Array.from(new Set([...current, ...matchingIds])),
+        );
+    }
+
+    function handleBulkDeleteTasks() {
+        if (
+            !selectedTaskStaff ||
+            selectedTaskIds.length === 0 ||
+            deletingTasks
+        ) {
+            return;
+        }
+
+        const idsToDelete = selectedTaskIds.filter((id) =>
+            selectedTasks.some((task) => task.id === id),
+        );
+
+        if (idsToDelete.length === 0) {
+            setSelectedTaskIds([]);
+            return;
+        }
+
+        setDeleteConfirmation({
+            type: "tasks",
+            count: idsToDelete.length,
+            staffName: selectedTaskStaff.fullName,
+        });
+    }
+
+    function handleBulkDeleteReports() {
+        if (
+            !selectedReportStaff ||
+            selectedReportIds.length === 0 ||
+            deletingReports
+        ) {
+            return;
+        }
+
+        const idsToDelete = selectedReportIds.filter((id) =>
+            reports.some((report) => report.id === id),
+        );
+
+        if (idsToDelete.length === 0) {
+            setSelectedReportIds([]);
+            return;
+        }
+
+        setDeleteConfirmation({
+            type: "reports",
+            count: idsToDelete.length,
+            staffName: selectedReportStaff.fullName,
+        });
+    }
+
+    async function confirmBulkDelete() {
+        if (!deleteConfirmation) return;
+
+        const confirmation = deleteConfirmation;
+
+        if (confirmation.type === "tasks") {
+            if (!selectedTaskStaff || deletingTasks) return;
+
+            const idsToDelete = selectedTaskIds.filter((id) =>
+                selectedTasks.some((task) => task.id === id),
+            );
+
+            if (idsToDelete.length === 0) {
+                setDeleteConfirmation(null);
+                setSelectedTaskIds([]);
+                return;
+            }
+
+            setDeletingTasks(true);
+
+            try {
+                const response = await fetch("/api/admin/staff-tasks", {
+                    method: "DELETE",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        staffId: selectedTaskStaff.id,
+                        taskIds: idsToDelete,
+                    }),
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.error || "Unable to delete selected tasks.",
+                    );
+                }
+
+                setTasks((current) =>
+                    current.filter((task) => !idsToDelete.includes(task.id)),
+                );
+                setSelectedTaskIds([]);
+                setTaskPage(1);
+                setDeleteConfirmation(null);
+
+                toast.success(
+                    `${data.deletedCount} task(s) permanently deleted.`,
+                );
+            } catch (error) {
+                toast.error(
+                    error instanceof Error
+                        ? error.message
+                        : "Unable to delete selected tasks.",
+                );
+            } finally {
+                setDeletingTasks(false);
+            }
+
+            return;
+        }
+
+        if (!selectedReportStaff || deletingReports) return;
+
+        const idsToDelete = selectedReportIds.filter((id) =>
+            reports.some((report) => report.id === id),
+        );
+
+        if (idsToDelete.length === 0) {
+            setDeleteConfirmation(null);
+            setSelectedReportIds([]);
+            return;
+        }
+
+        setDeletingReports(true);
+
+        try {
+            const response = await fetch("/api/admin/staff-work-reports", {
+                method: "DELETE",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    staffId: selectedReportStaff.id,
+                    reportIds: idsToDelete,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.error || "Unable to delete selected reports.",
+                );
+            }
+
+            setReports((current) =>
+                current.filter((report) => !idsToDelete.includes(report.id)),
+            );
+            setSelectedReportIds([]);
+            setReportPage(1);
+            setDeleteConfirmation(null);
+
+            toast.success(
+                `${data.deletedCount} work report(s) permanently deleted.`,
+            );
+        } catch (error) {
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : "Unable to delete selected reports.",
+            );
+        } finally {
+            setDeletingReports(false);
+        }
+    }
+
     function openTaskStaff(member: Staff) {
+        setSelectedTaskIds([]);
         setSelectedTaskStaff(member);
         setTaskDateFilter("");
         setTaskFilter("all");
@@ -619,6 +850,7 @@ export default function AdminStaffTasks() {
     }
 
     function openReportStaff(member: Staff) {
+        setSelectedReportIds([]);
         setSelectedReportStaff(member);
         setReportDateFilter("");
         setReportPage(1);
@@ -659,6 +891,17 @@ export default function AdminStaffTasks() {
               },
           ]
         : [];
+
+    const allTasksSelected =
+        selectedTasks.length > 0 &&
+        selectedTasks.every((task) => selectedTaskIds.includes(task.id));
+
+    const allReportsSelected =
+        reports.length > 0 &&
+        reports.every((report) => selectedReportIds.includes(report.id));
+
+    const isDeleting =
+        deletingTasks || deletingReports;
 
     return (
         <div className="w-full min-w-0 space-y-6">
@@ -828,9 +1071,10 @@ export default function AdminStaffTasks() {
                                     <div className="min-w-0">
                                         <button
                                             type="button"
-                                            onClick={() =>
-                                                setSelectedTaskStaff(null)
-                                            }
+                                            onClick={() => {
+                                                setSelectedTaskStaff(null);
+                                                setSelectedTaskIds([]);
+                                            }}
                                             className="mb-3 text-xs font-semibold text-violet-400 transition hover:text-violet-300"
                                         >
                                             ← Back to staff
@@ -859,6 +1103,7 @@ export default function AdminStaffTasks() {
                                                 setTaskDateFilter(
                                                     event.target.value,
                                                 );
+                                                setSelectedTaskIds([]);
                                                 setTaskPage(1);
                                             }}
                                             className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white [color-scheme:dark] outline-none focus:border-violet-500"
@@ -885,6 +1130,7 @@ export default function AdminStaffTasks() {
                                             type="button"
                                             onClick={() => {
                                                 setTaskFilter(option.value);
+                                                setSelectedTaskIds([]);
                                                 setTaskPage(1);
                                             }}
                                             className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-3 text-left text-xs font-semibold transition ${
@@ -901,6 +1147,48 @@ export default function AdminStaffTasks() {
                                     ))}
                                 </div>
                             </div>
+
+                            {!loading && selectedTasks.length > 0 && (
+                                <div className="border-b border-zinc-800 p-4 sm:px-5">
+                                    <div className="flex flex-col gap-3 rounded-xl border border-zinc-700 bg-zinc-950 p-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-300">
+                                            <input
+                                                type="checkbox"
+                                                checked={allTasksSelected}
+                                                onChange={toggleAllTaskSelection}
+                                                disabled={deletingTasks}
+                                                className="h-4 w-4 rounded border-zinc-600 accent-violet-500"
+                                            />
+                                            Select all {selectedTasks.length} matching tasks
+                                        </label>
+
+                                        <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+                                            <span className="text-sm text-zinc-400">
+                                                {selectedTaskIds.filter((id) =>
+                                                    selectedTasks.some(
+                                                        (task) => task.id === id,
+                                                    ),
+                                                ).length}{" "}
+                                                selected
+                                            </span>
+
+                                            <button
+                                                type="button"
+                                                onClick={handleBulkDeleteTasks}
+                                                disabled={
+                                                    selectedTaskIds.length === 0 ||
+                                                    deletingTasks
+                                                }
+                                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                                {deletingTasks
+                                                    ? "Deleting..."
+                                                    : "Delete Selected"}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
                             {loading ? (
                                 <div className="p-10 text-center text-sm text-zinc-400">
@@ -932,36 +1220,53 @@ export default function AdminStaffTasks() {
                                                 className="min-w-0 rounded-2xl border border-zinc-700/80 bg-zinc-900 p-4 shadow-sm transition hover:border-zinc-600 sm:p-5"
                                             >
                                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                                                    <div className="min-w-0 flex-1">
-                                                        <div className="flex flex-wrap items-center gap-2">
-                                                            <h4 className="break-words font-semibold text-white">
-                                                                {task.title}
-                                                            </h4>
-
-                                                            <span
-                                                                className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                                                                    isDone
-                                                                        ? "bg-emerald-500/15 text-emerald-400"
-                                                                        : "bg-amber-500/15 text-amber-400"
-                                                                }`}
-                                                            >
-                                                                {isDone
-                                                                    ? "DONE"
-                                                                    : "PENDING"}
-                                                            </span>
-                                                        </div>
-
-                                                        <p className="mt-2 text-xs text-zinc-500">
-                                                            {formatDate(
-                                                                task.taskDate,
+                                                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={selectedTaskIds.includes(
+                                                                task.id,
                                                             )}
-                                                        </p>
+                                                            onChange={() =>
+                                                                toggleTaskSelection(
+                                                                    task.id,
+                                                                )
+                                                            }
+                                                            disabled={deletingTasks}
+                                                            aria-label={`Select task ${task.title}`}
+                                                            className="mt-1 h-4 w-4 shrink-0 rounded border-zinc-600 accent-violet-500"
+                                                        />
 
-                                                        {task.description && (
-                                                            <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300">
-                                                                {task.description}
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                <h4 className="break-words font-semibold text-white">
+                                                                    {task.title}
+                                                                </h4>
+
+                                                                <span
+                                                                    className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                                                                        isDone
+                                                                            ? "bg-emerald-500/15 text-emerald-400"
+                                                                            : "bg-amber-500/15 text-amber-400"
+                                                                    }`}
+                                                                >
+                                                                    {isDone
+                                                                        ? "DONE"
+                                                                        : "PENDING"}
+                                                                </span>
+                                                            </div>
+
+                                                            <p className="mt-2 text-xs text-zinc-500">
+                                                                {formatDate(
+                                                                    task.taskDate,
+                                                                )}
                                                             </p>
-                                                        )}
+
+                                                            {task.description && (
+                                                                <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-300">
+                                                                    {task.description}
+                                                                </p>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                 </div>
 
@@ -1066,7 +1371,9 @@ export default function AdminStaffTasks() {
                                             onClick={() => {
                                                 setSelectedReportStaff(null);
                                                 setReports([]);
+                                                setSelectedReportIds([]);
                                                 setReportDateFilter("");
+                                                setReportPage(1);
                                             }}
                                             className="mb-3 text-xs font-semibold text-violet-400 transition hover:text-violet-300"
                                         >
@@ -1098,6 +1405,7 @@ export default function AdminStaffTasks() {
                                                 setReportDateFilter(
                                                     event.target.value,
                                                 );
+                                                setSelectedReportIds([]);
                                                 setReportPage(1);
                                             }}
                                             className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white [color-scheme:dark] outline-none focus:border-violet-500"
@@ -1115,6 +1423,49 @@ export default function AdminStaffTasks() {
                                     {reports.length === 1 ? "" : "s"}
                                 </p>
                             </div>
+
+                            {!reportsLoading && reports.length > 0 && (
+                                <div className="border-b border-zinc-800 p-4 sm:px-5">
+                                    <div className="flex flex-col gap-3 rounded-xl border border-zinc-700 bg-zinc-950 p-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-300">
+                                            <input
+                                                type="checkbox"
+                                                checked={allReportsSelected}
+                                                onChange={toggleAllReportSelection}
+                                                disabled={deletingReports}
+                                                className="h-4 w-4 rounded border-zinc-600 accent-violet-500"
+                                            />
+                                            Select all {reports.length} matching reports
+                                        </label>
+
+                                        <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+                                            <span className="text-sm text-zinc-400">
+                                                {selectedReportIds.filter((id) =>
+                                                    reports.some(
+                                                        (report) =>
+                                                            report.id === id,
+                                                    ),
+                                                ).length}{" "}
+                                                selected
+                                            </span>
+
+                                            <button
+                                                type="button"
+                                                onClick={handleBulkDeleteReports}
+                                                disabled={
+                                                    selectedReportIds.length ===
+                                                        0 || deletingReports
+                                                }
+                                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                                {deletingReports
+                                                    ? "Deleting..."
+                                                    : "Delete Selected"}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
                             {reportsLoading ? (
                                 <div className="p-10 text-center text-sm text-zinc-400">
@@ -1139,9 +1490,26 @@ export default function AdminStaffTasks() {
                                             className="min-w-0 rounded-2xl border border-zinc-700/80 bg-zinc-900 p-4 shadow-sm transition hover:border-zinc-600 sm:p-5"
                                         >
                                             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                                <h4 className="text-sm font-semibold text-white">
-                                                    {formatDate(report.date)}
-                                                </h4>
+                                                <div className="flex min-w-0 items-center gap-3">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedReportIds.includes(
+                                                            report.id,
+                                                        )}
+                                                        onChange={() =>
+                                                            toggleReportSelection(
+                                                                report.id,
+                                                            )
+                                                        }
+                                                        disabled={deletingReports}
+                                                        aria-label={`Select work report for ${formatDate(report.date)}`}
+                                                        className="h-4 w-4 shrink-0 rounded border-zinc-600 accent-violet-500"
+                                                    />
+
+                                                    <h4 className="text-sm font-semibold text-white">
+                                                        {formatDate(report.date)}
+                                                    </h4>
+                                                </div>
 
                                                 <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-zinc-500">
                                                     <span>
@@ -1186,7 +1554,73 @@ export default function AdminStaffTasks() {
                     )}
                 </div>
             )}
+
+            {deleteConfirmation && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="delete-confirmation-title"
+                        className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-5 shadow-2xl sm:p-6"
+                    >
+                        <div className="flex items-start gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-500/15 text-red-400">
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.8"
+                                    className="h-5 w-5"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </svg>
+                            </div>
+
+                            <div className="min-w-0 flex-1">
+                                <h3
+                                    id="delete-confirmation-title"
+                                    className="font-semibold text-white"
+                                >
+                                    Confirm permanent deletion
+                                </h3>
+
+                                <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+                                    {deleteConfirmation.type === "tasks"
+                                        ? `You are about to permanently delete ${deleteConfirmation.count} selected task(s) assigned to ${deleteConfirmation.staffName}. This action cannot be undone.`
+                                        : `You are about to permanently delete the work report content for ${deleteConfirmation.count} selected date(s) belonging to ${deleteConfirmation.staffName}. Attendance records, check-in, check-out and payroll data will remain unchanged.`}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                            <button
+                                type="button"
+                                onClick={() => setDeleteConfirmation(null)}
+                                disabled={isDeleting}
+                                className="rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:bg-zinc-800 disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => void confirmBulkDelete()}
+                                disabled={isDeleting}
+                                className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {isDeleting
+                                    ? "Deleting..."
+                                    : "Yes, permanently delete"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
-

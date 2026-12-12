@@ -336,3 +336,102 @@ export async function PATCH(request: Request) {
         );
     }
 }
+
+
+// DELETE: Admin bulk deletes selected tasks for one staff member
+export async function DELETE(request: Request) {
+    try {
+        const session = await getAdminSession();
+
+        if (!session) {
+            return NextResponse.json(
+                { error: "Unauthorized" },
+                { status: 401 },
+            );
+        }
+
+        let body: unknown;
+
+        try {
+            body = await request.json();
+        } catch {
+            return NextResponse.json(
+                { error: "Invalid request body." },
+                { status: 400 },
+            );
+        }
+
+        if (!body || typeof body !== "object") {
+            return NextResponse.json(
+                { error: "Invalid request body." },
+                { status: 400 },
+            );
+        }
+
+        const data = body as Record<string, unknown>;
+
+        const staffId =
+            typeof data.staffId === "string" ? data.staffId.trim() : "";
+
+        const taskIds: string[] = Array.isArray(data.taskIds)
+            ? Array.from(
+                  new Set<string>(
+                      data.taskIds.filter(
+                          (id: unknown): id is string =>
+                              typeof id === "string" &&
+                              id.trim().length > 0,
+                      ),
+                  ),
+              )
+            : [];
+
+        if (
+            !staffId ||
+            taskIds.length === 0 ||
+            taskIds.length > 500
+        ) {
+            return NextResponse.json(
+                { error: "Valid staffId and taskIds are required." },
+                { status: 400 },
+            );
+        }
+
+        const staff = await prisma.staff.findFirst({
+            where: {
+                id: staffId,
+                studioId: session.studioId,
+            },
+            select: {
+                id: true,
+            },
+        });
+
+        if (!staff) {
+            return NextResponse.json(
+                { error: "Staff member not found." },
+                { status: 404 },
+            );
+        }
+
+        const result = await prisma.staffTask.deleteMany({
+            where: {
+                id: { in: taskIds },
+                staffId: staff.id,
+                studioId: session.studioId,
+            },
+        });
+
+        return NextResponse.json({
+            success: true,
+            deletedCount: result.count,
+        });
+    } catch (error) {
+        console.error("Bulk delete staff tasks error:", error);
+
+        return NextResponse.json(
+            { error: "Unable to delete selected tasks." },
+            { status: 500 },
+        );
+    }
+}
+
