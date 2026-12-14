@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PICKNNOVATE</string>
+    <string name="title_activity_main">PICKNNOVATE</string>
+    <string name="package_name">in.innovateweddingcompany.picknnovate</string>
+    <string name="custom_url_scheme">in.innovateweddingcompany.picknnovate</string>
+</resources>
