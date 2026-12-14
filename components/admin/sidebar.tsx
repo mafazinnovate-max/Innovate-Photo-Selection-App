@@ -2,10 +2,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import {
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "next/navigation";
 import { useEffect, useState } from "react";
 import { useUploadNavigationGuard } from "@/components/admin/upload-navigation-guard";
 import PicknovateLoader from "@/components/admin/picknovate-loader";
+import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard,
   CalendarDays,
@@ -17,7 +22,12 @@ import {
   AlertTriangle,
   UserRound,
   FileText,
-  Star,
+  ChevronRight,
+  Clock,
+  ClipboardList,
+  IndianRupee,
+  ListChecks,
+  Receipt,
 } from "lucide-react";
 
 interface SubscriptionInfo {
@@ -26,7 +36,12 @@ interface SubscriptionInfo {
   endDate: string | null;
 }
 
-const menuItems = [
+const menuItems: {
+  name: string;
+  href: string;
+  icon: LucideIcon;
+  expandable?: boolean;
+}[] = [
   {
     name: "Dashboard",
     href: "/dashboard",
@@ -38,9 +53,10 @@ const menuItems = [
     icon: CalendarDays,
   },
   {
-  name: "Attendance",
-  href: "/attendance",
-  icon: CalendarCheck,
+    name: "Attendance",
+    href: "/attendance",
+    icon: CalendarCheck,
+    expandable: true,
   },
   {
     name: "Contracts & Quotations",
@@ -59,6 +75,21 @@ const menuItems = [
   },
 ];
 
+const attendanceTabs: {
+  id: string;
+  name: string;
+  icon: LucideIcon;
+}[] = [
+  { id: "attendance", name: "Attendance", icon: CalendarCheck },
+  { id: "history", name: "Past History", icon: Clock },
+  { id: "leave", name: "Leave Requests", icon: ClipboardList },
+  { id: "salary", name: "Salary", icon: IndianRupee },
+  { id: "tasks", name: "Tasks", icon: ListChecks },
+  { id: "payslips", name: "Payslips", icon: Receipt },
+];
+
+const ATTENDANCE_PATH = "/attendance";
+
 export default function Sidebar({
   subscription,
 }: {
@@ -66,6 +97,7 @@ export default function Sidebar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { requestNavigation } = useUploadNavigationGuard();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -82,7 +114,45 @@ export default function Sidebar({
 
   const [currentTime, setCurrentTime] = useState<number | null>(null);
 
-  // Hide the navigation loader when the destination route becomes active.
+  const searchParamsString = searchParams?.toString() ?? "";
+
+  const isAttendanceRoute =
+    pathname === ATTENDANCE_PATH ||
+    pathname.startsWith(`${ATTENDANCE_PATH}/`);
+
+  const tabParam = isAttendanceRoute
+    ? new URLSearchParams(searchParamsString).get("tab")
+    : null;
+
+  const activeAttendanceTabId = isAttendanceRoute
+    ? attendanceTabs.some((item) => item.id === tabParam)
+      ? (tabParam as string)
+      : "attendance"
+    : null;
+
+  const activeAttendanceTabName =
+    attendanceTabs.find((item) => item.id === activeAttendanceTabId)
+      ?.name ?? null;
+
+  const [attendanceOpen, setAttendanceOpen] =
+    useState(isAttendanceRoute);
+
+  useEffect(() => {
+    if (isAttendanceRoute) {
+      setAttendanceOpen(true);
+    }
+  }, [isAttendanceRoute]);
+
+  const getAttendanceHref = (tabId: string) => {
+    const params = new URLSearchParams(
+      isAttendanceRoute ? searchParamsString : ""
+    );
+
+    params.set("tab", tabId);
+
+    return `${ATTENDANCE_PATH}?${params.toString()}`;
+  };
+
   useEffect(() => {
     setIsNavigating(false);
   }, [pathname]);
@@ -125,11 +195,7 @@ export default function Sidebar({
 
         setLogoLoaded(true);
       } catch (error) {
-        console.error(
-          "Failed to load studio logo:",
-          error
-        );
-
+        console.error("Failed to load studio logo:", error);
         setLogoUrl(null);
         setLogoLoaded(true);
       }
@@ -137,23 +203,13 @@ export default function Sidebar({
 
     loadLogo();
 
-    window.addEventListener(
-      "studio-logo-changed",
-      loadLogo
-    );
+    window.addEventListener("studio-logo-changed", loadLogo);
 
     return () => {
-      window.removeEventListener(
-        "studio-logo-changed",
-        loadLogo
-      );
+      window.removeEventListener("studio-logo-changed", loadLogo);
     };
   }, []);
 
-  /*
-   * Keep the subscription countdown updated while
-   * the sidebar remains open.
-   */
   useEffect(() => {
     const updateTime = () => {
       setCurrentTime(Date.now());
@@ -171,33 +227,17 @@ export default function Sidebar({
     };
   }, []);
 
-  /*
-   * Calculate the subscription countdown.
-   *
-   * Only show the sidebar warning when:
-   * - 4 days remain
-   * - 3 days remain
-   * - 2 days remain
-   * - 1 day remains
-   * - Subscription has ended
-   */
   const getSubscriptionMessage = () => {
-    if (
-      !subscription?.endDate ||
-      currentTime === null
-    ) {
+    if (!subscription?.endDate || currentTime === null) {
       return null;
     }
 
-    const endDate = new Date(
-      subscription.endDate
-    );
-
+    const endDate = new Date(subscription.endDate);
     const now = new Date(currentTime);
 
     const remainingDays = Math.ceil(
       (endDate.getTime() - now.getTime()) /
-      (1000 * 60 * 60 * 24)
+        (1000 * 60 * 60 * 24)
     );
 
     if (now.getTime() >= endDate.getTime()) {
@@ -210,47 +250,31 @@ export default function Sidebar({
     if (remainingDays >= 1 && remainingDays <= 4) {
       return {
         type: "warning" as const,
-        text: `Subscription ends in ${remainingDays} ${remainingDays === 1 ? "day" : "days"
-          }`,
+        text: `Subscription ends in ${remainingDays} ${
+          remainingDays === 1 ? "day" : "days"
+        }`,
       };
     }
 
     return null;
   };
 
-  const subscriptionMessage =
-    getSubscriptionMessage();
+  const subscriptionMessage = getSubscriptionMessage();
 
-  /*
-   * Logo display size
-   * Medium-large on desktop, compact on mobile.
-   */
   const desktopLogoSize = 96;
   const mobileLogoSize = 44;
 
-  const desktopScale =
-    desktopLogoSize / 176;
+  const desktopScale = desktopLogoSize / 176;
+  const mobileScale = mobileLogoSize / 176;
 
-  const mobileScale =
-    mobileLogoSize / 176;
+  const desktopPositionX = logoPositionX * desktopScale;
+  const desktopPositionY = logoPositionY * desktopScale;
 
-  const desktopPositionX =
-    logoPositionX * desktopScale;
+  const mobilePositionX = logoPositionX * mobileScale;
+  const mobilePositionY = logoPositionY * mobileScale;
 
-  const desktopPositionY =
-    logoPositionY * desktopScale;
-
-  const mobilePositionX =
-    logoPositionX * mobileScale;
-
-  const mobilePositionY =
-    logoPositionY * mobileScale;
-
-  const desktopPadding =
-    desktopLogoSize * (16 / 176);
-
-  const mobilePadding =
-    mobileLogoSize * (16 / 176);
+  const desktopPadding = desktopLogoSize * (16 / 176);
+  const mobilePadding = mobileLogoSize * (16 / 176);
 
   const logout = async () => {
     try {
@@ -260,25 +284,22 @@ export default function Sidebar({
 
       localStorage.removeItem("studioLogo");
       localStorage.removeItem("studioLogoZoom");
-      localStorage.removeItem(
-        "studioLogoPositionX"
-      );
-      localStorage.removeItem(
-        "studioLogoPositionY"
-      );
+      localStorage.removeItem("studioLogoPositionX");
+      localStorage.removeItem("studioLogoPositionY");
 
       window.location.href = "/login";
     } catch (error) {
       console.error("Logout failed:", error);
-      alert(
-        "Unable to log out. Please try again."
-      );
+      alert("Unable to log out. Please try again.");
     }
   };
 
+  const attendanceSubtitle = attendanceOpen
+    ? `${attendanceTabs.length} sections`
+    : activeAttendanceTabName;
+
   return (
     <>
-      {/* Main content navigation loader. The sidebar remains visible. */}
       {isNavigating && (
         <div
           className="fixed bottom-0 left-0 right-0 top-16 z-30 flex items-center justify-center bg-black lg:left-72 lg:top-0"
@@ -296,7 +317,7 @@ export default function Sidebar({
           onClick={() => setIsOpen(true)}
           aria-label="Open navigation menu"
           aria-expanded={isOpen}
-          className="shrink-0 rounded-lg p-2 text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
+          className="shrink-0 rounded-lg p-2 text-zinc-300 transition-all duration-300 hover:scale-105 hover:bg-zinc-800 hover:text-white active:scale-95 motion-reduce:transform-none motion-reduce:transition-none"
         >
           <Menu size={24} />
         </button>
@@ -313,10 +334,10 @@ export default function Sidebar({
               event.preventDefault();
             }
           }}
-          className="flex min-w-0 max-w-[220px] items-center gap-3"
+          className="flex min-w-0 max-w-[220px] items-center gap-3 transition-opacity duration-300 hover:opacity-80"
         >
           {logoLoaded && logoUrl ? (
-            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border border-zinc-700 bg-zinc-900 shadow-md">
+            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border border-zinc-700 bg-zinc-900 shadow-md transition-all duration-300 hover:border-zinc-500 hover:shadow-lg">
               <img
                 src={logoUrl}
                 alt="Studio logo"
@@ -348,16 +369,15 @@ export default function Sidebar({
           type="button"
           aria-label="Close navigation menu"
           onClick={() => setIsOpen(false)}
-          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm transition-opacity duration-300 motion-reduce:transition-none lg:hidden"
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed left-0 top-0 z-50 flex h-dvh w-72 max-w-[85vw] flex-col border-r border-zinc-800 bg-zinc-950 transition-transform duration-300 ease-in-out ${isOpen
-          ? "translate-x-0"
-          : "-translate-x-full"
-          } lg:translate-x-0`}
+        className={`fixed left-0 top-0 z-50 flex h-dvh w-72 max-w-[85vw] flex-col border-r border-zinc-800 bg-zinc-950 transition-transform duration-300 ease-in-out motion-reduce:transition-none ${
+          isOpen ? "translate-x-0" : "-translate-x-full"
+        } lg:translate-x-0`}
       >
         {/* Branding */}
         <div className="relative flex min-h-[190px] flex-col items-center justify-center px-6 py-7">
@@ -376,7 +396,7 @@ export default function Sidebar({
             className="group flex flex-col items-center"
           >
             {logoLoaded && logoUrl ? (
-              <div className="relative h-24 w-24 overflow-hidden rounded-full border border-zinc-700 bg-zinc-900 shadow-xl transition duration-300 group-hover:border-zinc-500 group-hover:shadow-2xl">
+              <div className="relative h-24 w-24 overflow-hidden rounded-full border border-zinc-700 bg-zinc-900 shadow-xl transition-all duration-300 group-hover:scale-[1.04] group-hover:border-zinc-500 group-hover:shadow-2xl motion-reduce:transform-none motion-reduce:transition-none">
                 <img
                   src={logoUrl}
                   alt="Studio logo"
@@ -391,22 +411,21 @@ export default function Sidebar({
                 />
               </div>
             ) : (
-              <div className="flex h-24 w-24 items-center justify-center rounded-full border border-dashed border-zinc-700 bg-zinc-900 text-3xl text-zinc-500 transition group-hover:border-zinc-500 group-hover:bg-zinc-800 group-hover:text-white">
+              <div className="flex h-24 w-24 items-center justify-center rounded-full border border-dashed border-zinc-700 bg-zinc-900 text-3xl text-zinc-500 transition-all duration-300 group-hover:scale-[1.04] group-hover:border-zinc-500 group-hover:bg-zinc-800 group-hover:text-white motion-reduce:transform-none motion-reduce:transition-none">
                 +
               </div>
             )}
 
-            {/* Studio Name */}
             <div className="mt-4 w-full max-w-[220px] text-center">
               <h2 className="w-full break-words text-center text-[15px] font-semibold uppercase leading-6 tracking-[0.18em] text-white">
                 {studioName}
               </h2>
 
-              <div className="mx-auto mt-3 h-px w-10 bg-zinc-700 transition-all duration-300 group-hover:w-16 group-hover:bg-zinc-500" />
+              <div className="mx-auto mt-3 h-px w-10 bg-zinc-700 transition-all duration-300 group-hover:w-16 group-hover:bg-emerald-500" />
             </div>
 
             {!logoUrl && logoLoaded && (
-              <span className="mt-2 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500 transition group-hover:text-zinc-300">
+              <span className="mt-2 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500 transition-colors duration-300 group-hover:text-zinc-300">
                 Add Logo
               </span>
             )}
@@ -417,7 +436,7 @@ export default function Sidebar({
             type="button"
             onClick={() => setIsOpen(false)}
             aria-label="Close navigation menu"
-            className="absolute right-4 top-4 rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-white lg:hidden"
+            className="absolute right-4 top-4 rounded-lg p-2 text-zinc-400 transition-all duration-300 hover:rotate-90 hover:bg-zinc-800 hover:text-white motion-reduce:transform-none motion-reduce:transition-none lg:hidden"
           >
             <X size={22} />
           </button>
@@ -425,20 +444,160 @@ export default function Sidebar({
 
         {/* Navigation */}
         <div className="flex-1 overflow-y-auto p-4 pt-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          <nav className="space-y-2">
+          <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400">
+            Admin
+          </p>
+
+          <nav className="space-y-1" aria-label="Admin navigation">
             {menuItems.map((item) => {
               const Icon = item.icon;
 
               const isActive =
                 pathname === item.href ||
-                pathname.startsWith(
-                  `${item.href}/`
+                pathname.startsWith(`${item.href}/`);
+
+              if (item.expandable) {
+                return (
+                  <div key={item.name}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAttendanceOpen((open) => !open)
+                      }
+                      aria-expanded={attendanceOpen}
+                      aria-controls="attendance-subnav"
+                      className={`group relative flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-left text-sm font-medium outline-none transition-all duration-300 ease-out focus-visible:ring-2 focus-visible:ring-emerald-500/60 motion-reduce:transform-none motion-reduce:transition-none ${
+                        isAttendanceRoute
+                          ? "bg-zinc-900 text-white"
+                          : "text-zinc-400 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-zinc-900/80 hover:text-white hover:shadow-[0_8px_22px_rgba(255,255,255,0.05)]"
+                      }`}
+                    >
+                      {!isAttendanceRoute && (
+                        <span className="pointer-events-none absolute inset-y-0 -left-full z-0 w-1/2 skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/[0.06] to-transparent transition-all duration-700 group-hover:left-[120%]" />
+                      )}
+
+                      <Icon
+                        size={18}
+                        className={`relative z-10 shrink-0 transition-all duration-300 motion-reduce:transform-none motion-reduce:transition-none ${
+                          isAttendanceRoute
+                            ? "text-emerald-400"
+                            : "group-hover:scale-110 group-hover:-rotate-3 group-hover:text-emerald-300"
+                        }`}
+                      />
+
+                      <span className="relative z-10 min-w-0 flex-1">
+                        <span className="block truncate">
+                          {item.name}
+                        </span>
+
+                        {attendanceSubtitle && (
+                          <span className="mt-0.5 block truncate text-[11.5px] font-normal text-zinc-400">
+                            {attendanceSubtitle}
+                          </span>
+                        )}
+                      </span>
+
+                      <ChevronRight
+                        size={16}
+                        aria-hidden="true"
+                        className={`relative z-10 shrink-0 text-zinc-400 transition-transform duration-300 motion-reduce:transition-none ${
+                          attendanceOpen ? "rotate-90" : ""
+                        }`}
+                      />
+                    </button>
+
+                    {/* Nested Attendance sections */}
+                    <div
+                      id="attendance-subnav"
+                      aria-hidden={!attendanceOpen}
+                      className={`grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${
+                        attendanceOpen
+                          ? "grid-rows-[1fr]"
+                          : "grid-rows-[0fr]"
+                      }`}
+                    >
+                      <div className="min-h-0 overflow-hidden">
+                        <div className="relative mb-2 ml-[22px] mt-1 space-y-0.5 border-l border-zinc-800 pl-3">
+                          {attendanceTabs.map((tab) => {
+                            const TabIcon = tab.icon;
+                            const isTabActive =
+                              activeAttendanceTabId === tab.id;
+                            const href = getAttendanceHref(tab.id);
+
+                            return (
+                              <Link
+                                key={tab.id}
+                                href={href}
+                                tabIndex={attendanceOpen ? 0 : -1}
+                                aria-current={
+                                  isTabActive ? "page" : undefined
+                                }
+                                onClick={(event) => {
+                                  const blocked = requestNavigation(() => {
+                                    setIsOpen(false);
+
+                                    if (!isAttendanceRoute) {
+                                      setIsNavigating(true);
+                                    }
+
+                                    router.push(href);
+                                  });
+
+                                  if (blocked) {
+                                    event.preventDefault();
+                                    return;
+                                  }
+
+                                  setIsOpen(false);
+
+                                  if (!isAttendanceRoute) {
+                                    setIsNavigating(true);
+                                  }
+                                }}
+                                className={`group relative flex min-h-10 items-center gap-2.5 overflow-hidden rounded-lg px-2.5 py-2 text-[13px] font-medium outline-none transition-all duration-300 ease-out focus-visible:ring-2 focus-visible:ring-emerald-500/60 motion-reduce:transform-none motion-reduce:transition-none ${
+                                  isTabActive
+                                    ? "bg-emerald-500/10 text-emerald-400"
+                                    : "text-zinc-400 hover:translate-x-1 hover:bg-zinc-900/80 hover:text-white hover:shadow-[0_5px_16px_rgba(255,255,255,0.04)]"
+                                }`}
+                              >
+                                {!isTabActive && (
+                                  <span className="pointer-events-none absolute inset-y-0 -left-full z-0 w-1/2 skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/[0.06] to-transparent transition-all duration-700 group-hover:left-[120%]" />
+                                )}
+
+                                {isTabActive && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute -left-4 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-emerald-500 ring-4 ring-zinc-950"
+                                  />
+                                )}
+
+                                <TabIcon
+                                  size={16}
+                                  className={`relative z-10 shrink-0 transition-all duration-300 motion-reduce:transform-none motion-reduce:transition-none ${
+                                    isTabActive
+                                      ? ""
+                                      : "group-hover:scale-110 group-hover:-rotate-3 group-hover:text-emerald-300"
+                                  }`}
+                                />
+
+                                <span className="relative z-10 min-w-0 truncate transition-transform duration-300 group-hover:translate-x-0.5 motion-reduce:transition-none">
+                                  {tab.name}
+                                </span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 );
+              }
 
               return (
                 <Link
                   key={item.name}
                   href={item.href}
+                  aria-current={isActive ? "page" : undefined}
                   onClick={(event) => {
                     const blocked = requestNavigation(() => {
                       setIsOpen(false);
@@ -461,24 +620,26 @@ export default function Sidebar({
                       setIsNavigating(true);
                     }
                   }}
-                  className={`group relative flex items-center gap-3 overflow-hidden rounded-xl px-4 py-3 text-sm font-medium transition-all duration-300 ease-out ${isActive
-                    ? "bg-white text-black shadow-lg"
-                    : "text-zinc-400 hover:-translate-y-1 hover:scale-[1.03] hover:bg-zinc-900 hover:text-white hover:shadow-[0_12px_30px_rgba(255,255,255,0.08)]"
-                    }`}
+                  className={`group relative flex min-h-11 items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-sm font-medium outline-none transition-all duration-300 ease-out focus-visible:ring-2 focus-visible:ring-emerald-500/60 motion-reduce:transform-none motion-reduce:transition-none ${
+                    isActive
+                      ? "bg-zinc-900 text-white"
+                      : "text-zinc-400 hover:-translate-y-1 hover:scale-[1.03] hover:bg-zinc-900 hover:text-white hover:shadow-[0_12px_30px_rgba(255,255,255,0.08)]"
+                  }`}
                 >
                   {!isActive && (
-                    <span className="pointer-events-none absolute inset-y-0 -left-full w-1/2 skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/[0.08] to-transparent transition-all duration-700 group-hover:left-[120%]" />
+                    <span className="pointer-events-none absolute inset-y-0 -left-full z-0 w-1/2 skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/[0.08] to-transparent transition-all duration-700 group-hover:left-[120%]" />
                   )}
 
                   <Icon
                     size={18}
-                    className={`relative z-10 transition-all duration-300 ${isActive
-                      ? ""
-                      : "group-hover:scale-125 group-hover:-rotate-3 group-hover:text-white"
-                      }`}
+                    className={`relative z-10 shrink-0 transition-all duration-300 motion-reduce:transform-none motion-reduce:transition-none ${
+                      isActive
+                        ? "text-emerald-400"
+                        : "group-hover:scale-125 group-hover:-rotate-3 group-hover:text-emerald-300"
+                    }`}
                   />
 
-                  <span className="relative z-10 transition-all duration-300 group-hover:translate-x-0.5">
+                  <span className="relative z-10 min-w-0 truncate transition-all duration-300 group-hover:translate-x-0.5 motion-reduce:transition-none">
                     {item.name}
                   </span>
                 </Link>
@@ -490,29 +651,29 @@ export default function Sidebar({
           {subscriptionMessage && (
             <>
               <div
-                className={`mt-6 rounded-xl border p-3 ${subscriptionMessage.type ===
-                  "ended"
-                  ? "border-red-500/30 bg-red-500/10"
-                  : "border-amber-500/30 bg-amber-500/10"
-                  }`}
+                className={`mt-6 rounded-xl border p-3 ${
+                  subscriptionMessage.type === "ended"
+                    ? "border-red-500/30 bg-red-500/10"
+                    : "border-amber-500/30 bg-amber-500/10"
+                }`}
               >
                 <div className="flex items-start gap-2.5">
                   <AlertTriangle
                     size={17}
-                    className={`mt-0.5 shrink-0 ${subscriptionMessage.type ===
-                      "ended"
-                      ? "text-red-400"
-                      : "text-amber-400"
-                      }`}
+                    className={`mt-0.5 shrink-0 ${
+                      subscriptionMessage.type === "ended"
+                        ? "text-red-400"
+                        : "text-amber-400"
+                    }`}
                   />
 
                   <div className="min-w-0">
                     <p
-                      className={`text-xs font-semibold ${subscriptionMessage.type ===
-                        "ended"
-                        ? "text-red-400"
-                        : "text-amber-400"
-                        }`}
+                      className={`text-xs font-semibold ${
+                        subscriptionMessage.type === "ended"
+                          ? "text-red-400"
+                          : "text-amber-400"
+                      }`}
                     >
                       {subscriptionMessage.text}
                     </p>
@@ -525,8 +686,7 @@ export default function Sidebar({
                 </div>
               </div>
 
-              {subscriptionMessage.type ===
-                "warning" &&
+              {subscriptionMessage.type === "warning" &&
                 (() => {
                   const endDate = subscription?.endDate
                     ? new Date(subscription.endDate)
@@ -539,13 +699,9 @@ export default function Sidebar({
                   const remainingDays =
                     endDate && now
                       ? Math.ceil(
-                        (endDate.getTime() -
-                          now.getTime()) /
-                        (1000 *
-                          60 *
-                          60 *
-                          24)
-                      )
+                          (endDate.getTime() - now.getTime()) /
+                            (1000 * 60 * 60 * 24)
+                        )
                       : null;
 
                   return (
@@ -600,22 +756,23 @@ export default function Sidebar({
           <button
             type="button"
             onClick={() => setShowLogoutModal(true)}
-            className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 shadow-lg shadow-red-950/10 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.03] hover:border-red-400/60 hover:bg-red-500 hover:text-white hover:shadow-[0_12px_30px_rgba(239,68,68,0.25)] active:translate-y-0 active:scale-[0.98]"
+            className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 shadow-lg shadow-red-950/10 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.03] hover:border-red-400/60 hover:bg-red-500 hover:text-white hover:shadow-[0_12px_30px_rgba(239,68,68,0.25)] active:translate-y-0 active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none"
           >
             <span className="pointer-events-none absolute inset-y-0 -left-full w-1/2 skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/20 to-transparent transition-all duration-700 group-hover:left-[120%]" />
 
             <LogOut
               size={16}
-              className="relative z-10 transition-all duration-300 group-hover:scale-125 group-hover:translate-x-0.5"
+              className="relative z-10 transition-all duration-300 group-hover:scale-125 group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none"
             />
 
-            <span className="relative z-10 transition-transform duration-300 group-hover:translate-x-0.5">
+            <span className="relative z-10 transition-transform duration-300 group-hover:translate-x-0.5 motion-reduce:transition-none">
               Logout
             </span>
           </button>
         </div>
       </aside>
 
+      {/* Logout Confirmation */}
       {showLogoutModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">

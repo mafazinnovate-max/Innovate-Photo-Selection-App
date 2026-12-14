@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "react-toastify";
 import AdminLeaveRequests from "@/components/admin/AdminLeaveRequests";
 import AdminAttendanceHistory from "@/components/admin/AdminAttendanceHistory";
@@ -126,6 +127,23 @@ export default function AttendanceGrid({
     commonHolidays: CommonHolidays;
     approvedLeaves: ApprovedLeave[];
 }) {
+
+
+
+    const router = useRouter();
+const pathname = usePathname();
+const searchParams = useSearchParams();
+
+const searchParamsString = searchParams.toString();
+
+function getTabFromUrl(): ActiveTab {
+    const params = new URLSearchParams(searchParamsString);
+    const tab = params.get("tab");
+
+    return tabs.some((item) => item.id === tab)
+        ? (tab as ActiveTab)
+        : "attendance";
+}
     /* ------------------------------------------------------------------ */
     /* State                                                              */
     /* ------------------------------------------------------------------ */
@@ -142,7 +160,29 @@ export default function AttendanceGrid({
     const [savingHolidays, setSavingHolidays] = useState(false);
     const [holidayMessage, setHolidayMessage] = useState("");
 
-    const [activeTab, setActiveTab] = useState<ActiveTab>("attendance");
+    const [activeTab, setActiveTab] = useState<ActiveTab>(getTabFromUrl);
+
+    useEffect(() => {
+    const params = new URLSearchParams(searchParamsString);
+    const tab = params.get("tab");
+
+    const nextTab: ActiveTab = tabs.some((item) => item.id === tab)
+        ? (tab as ActiveTab)
+        : "attendance";
+
+    setActiveTab(nextTab);
+}, [searchParamsString]);
+
+function handleTabChange(tab: ActiveTab) {
+    setActiveTab(tab);
+
+    const params = new URLSearchParams(searchParamsString);
+    params.set("tab", tab);
+
+    router.push(`${pathname}?${params.toString()}`, {
+        scroll: false,
+    });
+}
 
     const [searchTerm, setSearchTerm] = useState("");
     const [page, setPage] = useState(1);
@@ -622,26 +662,37 @@ export default function AttendanceGrid({
     /* ------------------------------------------------------------------ */
 
     return (
-        <section className="min-w-0 space-y-6">
-            {/* Page Tabs */}
-            <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800 pb-4">
+        <div className="min-w-0">
+            {/*
+              Section switcher for mobile and tablet.
+              On desktop (lg and up) the nested Attendance menu in the
+              sidebar is the navigation, so this row is hidden there.
+              It sits outside the space-y section so that hiding it does
+              not leave a stray gap above the page content.
+            */}
+            <nav
+                aria-label="Attendance sections"
+                className="-mx-1 mb-6 flex gap-2 overflow-x-auto px-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
+            >
                 {tabs.map((tab) => (
                     <button
                         key={tab.id}
                         type="button"
-                        onClick={() => setActiveTab(tab.id)}
-                        className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition ${
+                        onClick={() => handleTabChange(tab.id)}
+                        aria-current={activeTab === tab.id ? "page" : undefined}
+                        className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-emerald-500/60 ${
                             activeTab === tab.id
-                                ? "bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/10"
-                                : "border border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                                ? "border-emerald-500 bg-emerald-500/10 text-emerald-400"
+                                : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:bg-zinc-800 hover:text-white"
                         }`}
                     >
-                        <span>{tab.icon}</span>
+                        <span aria-hidden="true">{tab.icon}</span>
                         {tab.label}
                     </button>
                 ))}
-            </div>
+            </nav>
 
+        <section className="min-w-0 space-y-6">
             {activeTab === "leave" && <AdminLeaveRequests />}
 
             {activeTab === "history" && <AdminAttendanceHistory />}
@@ -1236,5 +1287,6 @@ export default function AttendanceGrid({
     </div>
 )}
         </section>
+        </div>
     );
 }
