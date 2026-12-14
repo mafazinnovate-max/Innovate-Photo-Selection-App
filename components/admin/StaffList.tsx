@@ -162,6 +162,16 @@ export default function StaffList({
         temporaryPassword: string;
     } | null>(null);
 
+    const [regeneratedCredentials, setRegeneratedCredentials] = useState<{
+    staffId: string;
+    employeeId: string;
+    temporaryPassword: string;
+} | null>(null);
+
+const [regeneratingStaffId, setRegeneratingStaffId] = useState<string | null>(
+    null,
+);
+
     const fullNameRef = useRef<HTMLInputElement>(null);
     const phoneRef = useRef<HTMLInputElement>(null);
     const designationRef = useRef<HTMLInputElement>(null);
@@ -495,6 +505,51 @@ export default function StaffList({
         }
     }
 
+    async function handleRegenerateTemporaryPassword(
+    staffId: string,
+    employeeId: string,
+) {
+    setRegeneratingStaffId(staffId);
+    setRegeneratedCredentials(null);
+
+    try {
+        const response = await fetch(
+            `/api/admin/staff/${staffId}/temporary-password`,
+            {
+                method: "POST",
+            },
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            toast.error(
+                typeof result.error === "string"
+                    ? result.error
+                    : "Unable to generate temporary password.",
+            );
+            router.refresh();
+            return;
+        }
+
+        setRegeneratedCredentials({
+            staffId,
+            employeeId,
+            temporaryPassword: result.temporaryPassword,
+        });
+
+        toast.success("New temporary password generated successfully.");
+
+        router.refresh();
+    } catch {
+        toast.error("Unable to connect. Please try again.");
+    } finally {
+        setRegeneratingStaffId(null);
+    }
+}
+
+
+
     const filteredStaff = useMemo(() => {
         let result = [...staff];
 
@@ -561,13 +616,14 @@ export default function StaffList({
         setEditingStaffId(null);
     }
 
-    function toggleStaffDetails(staffId: string) {
-        setExpandedStaffId((current) =>
-            current === staffId ? null : staffId,
-        );
+   function toggleStaffDetails(staffId: string) {
+    const nextId =
+        expandedStaffId === staffId ? null : staffId;
 
-        setEditingStaffId(null);
-    }
+    setExpandedStaffId(nextId);
+    setEditingStaffId(null);
+    setRegeneratedCredentials(null);
+}
 
     function openStaffEdit(staffId: string) {
         setExpandedStaffId(staffId);
@@ -1012,9 +1068,88 @@ export default function StaffList({
                                                             ? "Not Changed"
                                                             : "Password Changed"}
                                                     </span>
-                                                </p>
+                                                
+</p>
 
-                                                {/* Existing Salary Details */}
+{member.mustChangePassword && (
+    <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
+        <p className="text-sm font-medium text-amber-300">
+            Temporary Password
+        </p>
+
+        <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+            This staff member has not changed their temporary password yet.
+            You can generate a new one if required.
+        </p>
+
+        <button
+            type="button"
+            disabled={regeneratingStaffId === member.id}
+            onClick={() =>
+                handleRegenerateTemporaryPassword(
+                    member.id,
+                    member.employeeId,
+                )
+            }
+            className="mt-3 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+            {regeneratingStaffId === member.id
+                ? "Generating..."
+                : "Generate Temporary Password"}
+        </button>
+
+        {regeneratedCredentials?.staffId === member.id && (
+            <div className="mt-4 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
+                <p className="text-xs font-medium text-emerald-400">
+                    New temporary password generated
+                </p>
+
+                <p className="mt-3 text-xs text-zinc-400">
+                    Employee ID
+                </p>
+                <p className="mt-1 font-mono text-sm text-white">
+                    {regeneratedCredentials.employeeId}
+                </p>
+
+                <p className="mt-3 text-xs text-zinc-400">
+                    Temporary Password
+                </p>
+
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <code className="break-all rounded-lg bg-zinc-900 px-3 py-2 text-sm text-emerald-300">
+                        {regeneratedCredentials.temporaryPassword}
+                    </code>
+
+                    <button
+                        type="button"
+                        onClick={async () => {
+                            try {
+                                await navigator.clipboard.writeText(
+                                    regeneratedCredentials.temporaryPassword,
+                                );
+                                toast.success("Password copied!");
+                            } catch {
+                                toast.error("Unable to copy password.");
+                            }
+                        }}
+                        className="rounded-lg border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800"
+                    >
+                        Copy
+                    </button>
+                </div>
+
+                <p className="mt-3 text-xs text-zinc-500">
+                    Share this password securely with the staff member.
+                    It will not be displayed again after you close this
+                    staff details section.
+                </p>
+            </div>
+        )}
+    </div>
+)}
+
+{/* Existing Salary Details */}
+
                                                 <div className="border-t border-zinc-800 pt-3">
                                                     <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
                                                         Salary Details
