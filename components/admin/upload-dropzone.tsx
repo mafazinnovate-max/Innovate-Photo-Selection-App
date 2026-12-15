@@ -260,33 +260,34 @@ export default function UploadDropzone({
   };
 
   const updateFile = (
-    index: number,
-    updates: Partial<UploadFile>
-  ) => {
-    setFiles((prev) =>
-      prev.map((item, i) =>
-        i === index ? { ...item, ...updates } : item
-      )
-    );
-  };
+  index: number,
+  updates: Partial<UploadFile>
+) => {
+  const updatedFiles = filesRef.current.map((item, i) =>
+    i === index ? { ...item, ...updates } : item
+  );
 
-  const flushProgressUpdates = () => {
-    if (pendingProgressRef.current.size === 0) return;
+  filesRef.current = updatedFiles;
+  setFiles(updatedFiles);
+};
 
-    const updates = new Map(pendingProgressRef.current);
-    pendingProgressRef.current.clear();
+ const flushProgressUpdates = () => {
+  if (pendingProgressRef.current.size === 0) return;
 
-    setFiles((prev) =>
-      prev.map((item, index) => {
-        const progress = updates.get(index);
+  const updates = new Map(pendingProgressRef.current);
+  pendingProgressRef.current.clear();
 
-        return progress === undefined
-          ? item
-          : { ...item, progress };
-      })
-    );
-  };
+  const updatedFiles = filesRef.current.map((item, index) => {
+    const progress = updates.get(index);
 
+    return progress === undefined
+      ? item
+      : { ...item, progress };
+  });
+
+  filesRef.current = updatedFiles;
+  setFiles(updatedFiles);
+};
   const queueProgressUpdate = (index: number, progress: number) => {
     pendingProgressRef.current.set(index, progress);
 
@@ -368,109 +369,42 @@ export default function UploadDropzone({
     });
   };
 
+ 
   const uploadSingleFile = async (
     fileItem: UploadFile,
     index: number
   ): Promise<boolean> => {
-    try {
-      if (cancelRequestedRef.current) return false;
+    const MAX_ATTEMPTS = 2;
 
-      const file = fileItem.file;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      try {
+        if (cancelRequestedRef.current) return false;
 
-      updateFile(index, {
-        status: "uploading",
-        progress: 0,
-        errorMessage: undefined,
-      });
+        const file = fileItem.file;
 
-      // Validate image format.
-      if (
-        !file.type.startsWith("image/") ||
-        file.type === "image/svg+xml"
-      ) {
-        throw new Error("Only supported image files can be uploaded.");
-      }
 
-      // 1. Calculate SHA-256 hash.
-      const fileHash = await getFileHash(file);
 
-      if (cancelRequestedRef.current) return false;
-
-      // 2. Request a presigned R2 upload URL.
-      const presignResponse = await fetch("/api/upload/presign", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          folderId,
-          fileName: file.name,
-          contentType: file.type,
-          fileSize: file.size,
-          fileHash,
-        }),
-      });
-
-      const presignData =
-        (await presignResponse.json()) as PresignResponse;
-
-      if (isStudioLimitError(presignResponse, presignData)) {
-        throw new UploadLimitError(
-          presignData.message ||
-          presignData.error ||
-          "Upload limit reached."
-        );
-      }
-
-      if (!presignResponse.ok || !presignData.success) {
-        throw new Error(
-          presignData.message ||
-          presignData.error ||
-          "Unable to prepare image upload."
-        );
-      }
-
-      if (cancelRequestedRef.current) return false;
-
-      // 3. Duplicate already exists in this event.
-      if (presignData.duplicate) {
         updateFile(index, {
-          status: "duplicate",
-          progress: 100,
-          uploadedUrl: "duplicate",
+          status: "uploading",
+          progress: 0,
+          errorMessage: undefined,
         });
-        duplicateCountRef.current += 1;
-        setUploadedCount((prev) => prev + 1);
 
-        return true;
-      }
-
-      if (!presignData.uploadUrl || !presignData.storageKey) {
-        throw new Error("Invalid R2 upload response.");
-      }
-
-      // 4. Upload original file directly to R2.
-      await uploadToR2(
-        presignData.uploadUrl,
-        file,
-        (progress) => {
-          queueProgressUpdate(index, progress);
+        // Validate image format.
+        if (
+          !file.type.startsWith("image/") ||
+          file.type === "image/svg+xml"
+        ) {
+          throw new Error("Only supported image files can be uploaded.");
         }
-      );
 
-      flushProgressUpdates();
+        // 1. Calculate SHA-256 hash.
+        const fileHash = await getFileHash(file);
 
-      if (cancelRequestedRef.current) return false;
+        if (cancelRequestedRef.current) return false;
 
-      updateFile(index, {
-        status: "processing",
-        progress: 98,
-      });
-
-      // 5. Finalize upload and create database record.
-      const finalizeResponse = await fetch(
-        "/api/upload/finalize",
-        {
+        // 2. Request a presigned R2 upload URL.
+        const presignResponse = await fetch("/api/upload/presign", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -478,102 +412,213 @@ export default function UploadDropzone({
           body: JSON.stringify({
             folderId,
             fileName: file.name,
-            storageKey: presignData.storageKey,
-            fileHash,
-            fileSize: file.size,
             contentType: file.type,
+            fileSize: file.size,
+            fileHash,
           }),
-        }
-      );
-
-      const finalizeData =
-        (await finalizeResponse.json()) as FinalizeResponse;
-
-      if (isStudioLimitError(finalizeResponse, finalizeData)) {
-        throw new UploadLimitError(
-          finalizeData.message ||
-          finalizeData.error ||
-          "Upload limit reached."
-        );
-      }
-
-      if (!finalizeResponse.ok || !finalizeData.success) {
-        throw new Error(
-          finalizeData.message ||
-          finalizeData.error ||
-          "Unable to finalize image upload."
-        );
-      }
-
-      // Duplicate detected during finalization.
-      if (finalizeData.duplicate) {
-        updateFile(index, {
-          status: "duplicate",
-          progress: 100,
-          uploadedUrl: "duplicate",
         });
-         duplicateCountRef.current += 1;
+
+        const presignData =
+          (await presignResponse.json()) as PresignResponse;
+
+        if (isStudioLimitError(presignResponse, presignData)) {
+          throw new UploadLimitError(
+            presignData.message ||
+            presignData.error ||
+            "Upload limit reached."
+          );
+        }
+
+        if (!presignResponse.ok || !presignData.success) {
+          throw new Error(
+            presignData.message ||
+            presignData.error ||
+            "Unable to prepare image upload."
+          );
+        }
+
+        if (cancelRequestedRef.current) return false;
+
+        // 3. Duplicate already exists in this event.
+        if (presignData.duplicate) {
+          updateFile(index, {
+            status: "duplicate",
+            progress: 100,
+            uploadedUrl: "duplicate",
+          });
+
+          duplicateCountRef.current += 1;
+          setUploadedCount((prev) => prev + 1);
+
+          return true;
+        }
+
+        if (!presignData.uploadUrl || !presignData.storageKey) {
+          throw new Error("Invalid R2 upload response.");
+        }
+
+        // 4. Upload original file directly to R2.
+        await uploadToR2(
+          presignData.uploadUrl,
+          file,
+          (progress) => {
+            queueProgressUpdate(index, progress);
+          }
+        );
+
+        flushProgressUpdates();
+
+        if (cancelRequestedRef.current) return false;
+
+        updateFile(index, {
+          status: "processing",
+          progress: 98,
+        });
+
+        // 5. Finalize upload and create database record.
+        const finalizeResponse = await fetch(
+          "/api/upload/finalize",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              folderId,
+              fileName: file.name,
+              storageKey: presignData.storageKey,
+              fileHash,
+              fileSize: file.size,
+              contentType: file.type,
+            }),
+          }
+        );
+
+        const finalizeData =
+          (await finalizeResponse.json()) as FinalizeResponse;
+
+        if (isStudioLimitError(finalizeResponse, finalizeData)) {
+          throw new UploadLimitError(
+            finalizeData.message ||
+            finalizeData.error ||
+            "Upload limit reached."
+          );
+        }
+
+        if (!finalizeResponse.ok || !finalizeData.success) {
+          throw new Error(
+            finalizeData.message ||
+            finalizeData.error ||
+            "Unable to finalize image upload."
+          );
+        }
+
+        // Duplicate detected during finalization.
+        if (finalizeData.duplicate) {
+          updateFile(index, {
+            status: "duplicate",
+            progress: 100,
+            uploadedUrl: "duplicate",
+          });
+
+          duplicateCountRef.current += 1;
+          setUploadedCount((prev) => prev + 1);
+
+          return true;
+        }
+
+        // Original uploaded and database record created.
+        updateFile(index, {
+          status: "processing",
+          progress: 100,
+          uploadedUrl: presignData.storageKey,
+        });
+
         setUploadedCount((prev) => prev + 1);
 
         return true;
-      }
+      } catch (error) {
+        flushProgressUpdates();
 
-      // Original uploaded and database record created.
-      // Background compression will be handled separately.
-      updateFile(index, {
-        status: "processing",
-        progress: 100,
-        uploadedUrl: presignData.storageKey,
-      });
+        // Cancellation is not an upload failure.
+        if (cancelRequestedRef.current) {
+          return false;
+        }
 
-      setUploadedCount((prev) => prev + 1);
+        // Studio limit reached: do not retry.
+        if (error instanceof UploadLimitError) {
+          limitReachedRef.current = true;
 
-      return true;
-    } catch (error) {
-      flushProgressUpdates();
+          setStudioLimitMessage(error.message);
 
-      // Cancellation is not an upload failure.
-      if (cancelRequestedRef.current) {
-        return false;
-      }
+          updateFile(index, {
+            status: "error",
+            errorMessage: error.message,
+          });
 
-      // Studio limit reached: show the full server message.
-      if (error instanceof UploadLimitError) {
-        limitReachedRef.current = true;
+          setFailedCount((prev) => prev + 1);
 
-        setStudioLimitMessage(error.message);
+          return false;
+        }
 
+        const message =
+          error instanceof Error
+            ? error.message
+            : "Upload failed. Please try again.";
+
+        // Invalid image format is a permanent error.
+        const isPermanentError =
+          message === "Only supported image files can be uploaded.";
+
+        console.error(
+          `Upload attempt ${attempt}/${MAX_ATTEMPTS} failed for ${fileItem.file.name}:`,
+          error
+        );
+
+        // One automatic retry for other failures.
+        if (attempt < MAX_ATTEMPTS && !isPermanentError) {
+          updateFile(index, {
+            status: "uploading",
+            progress: 0,
+            errorMessage: "First attempt failed. Retrying...",
+          });
+
+          // Wait 1 second before retrying.
+          const delayMs = 1000;
+          const endTime = Date.now() + delayMs;
+
+          while (Date.now() < endTime) {
+            if (cancelRequestedRef.current) {
+              return false;
+            }
+
+            await new Promise((resolve) =>
+              setTimeout(
+                resolve,
+                Math.min(250, endTime - Date.now())
+              )
+            );
+          }
+
+          continue;
+        }
+
+        // All attempts exhausted.
         updateFile(index, {
           status: "error",
-          errorMessage: error.message,
+          errorMessage: message,
         });
 
+        // Count this photo as failed only once.
         setFailedCount((prev) => prev + 1);
 
         return false;
       }
-
-      // All other errors behave as before.
-      console.error(
-        `Upload failed for ${fileItem.file.name}:`,
-        error
-      );
-
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Upload failed. Please try again.";
-
-      updateFile(index, {
-        status: "error",
-        errorMessage: message,
-      });
-
-      setFailedCount((prev) => prev + 1);
-
-      return false;
     }
+
+    return false;
   };
+
 
   const { getRootProps, getInputProps, isDragActive } =
     useDropzone({
@@ -619,167 +664,186 @@ export default function UploadDropzone({
     };
   }, [registerCancelHandler]);
 
-  const uploadAll = async () => {
-    const CONCURRENT_UPLOADS = BATCH_SIZE;
+  
+ 
+const uploadAll = async () => {
+  const CONCURRENT_UPLOADS = BATCH_SIZE;
 
-    const initialBatch = filesRef.current;
+  const initialBatch = filesRef.current;
 
-    if (isUploading || initialBatch.length === 0) return;
+  if (isUploading || initialBatch.length === 0) return;
 
-    cancelRequestedRef.current = false;
-    setIsCancelling(false);
+  cancelRequestedRef.current = false;
+  setIsCancelling(false);
 
-    limitReachedRef.current = false;
-    setStudioLimitMessage(null);
+  limitReachedRef.current = false;
+  setStudioLimitMessage(null);
 
-    uploadDoneRef.current = new Promise<void>((resolve) => {
-      resolveUploadDoneRef.current = resolve;
-    });
+  uploadDoneRef.current = new Promise<void>((resolve) => {
+    resolveUploadDoneRef.current = resolve;
+  });
 
-    setUploadActive(true);
-    setIsUploading(true);
+  setUploadActive(true);
+  setIsUploading(true);
 
-    setUploadedCount(0);
-    setFailedCount(0);
-    duplicateCountRef.current = 0;
+  setUploadedCount(0);
+  setFailedCount(0);
+  duplicateCountRef.current = 0;
 
-    setTotalCount(
-      initialBatch.length + pendingFilesRef.current.length
-    );
+  setTotalCount(
+    initialBatch.length + pendingFilesRef.current.length
+  );
 
-    try {
-      let currentBatch = initialBatch;
+  // Keep failed photos visible while processing later batches.
+  const failedItems: UploadFile[] = [];
 
-      while (currentBatch.length > 0) {
-        const queue = currentBatch.map((file, index) => ({
-          file,
-          index,
-        }));
+  try {
+    let currentBatch = initialBatch;
 
-        const successfulIndexes = new Set<number>();
+    while (currentBatch.length > 0) {
+      // Previous failed photos + current batch stay visible.
+      const batchOffset = failedItems.length;
+      const visibleFiles = [...failedItems, ...currentBatch];
 
-        const workers = Array.from(
-          {
-            length: Math.min(CONCURRENT_UPLOADS, queue.length),
-          },
-          async () => {
-            while (queue.length > 0) {
-              // Stop workers from picking up another file after
-              // cancellation or when the studio limit is reached.
-              if (
-                cancelRequestedRef.current ||
-                limitReachedRef.current
-              ) {
-                break;
-              }
+      filesRef.current = visibleFiles;
+      setFiles(visibleFiles);
 
-              const item = queue.shift();
+      const queue = currentBatch.map((file, index) => ({
+        file,
+        index,
+      }));
 
-              if (!item) break;
+      const successfulIndexes = new Set<number>();
 
-              const success = await uploadSingleFile(
-                item.file,
-                item.index
-              );
-
-              if (success) {
-                successfulIndexes.add(item.index);
-              }
+      const workers = Array.from(
+        {
+          length: Math.min(CONCURRENT_UPLOADS, queue.length),
+        },
+        async () => {
+          while (queue.length > 0) {
+            // Stop workers from picking another file after
+            // cancellation or when the studio limit is reached.
+            if (
+              cancelRequestedRef.current ||
+              limitReachedRef.current
+            ) {
+              break;
             }
-          }
-        );
 
-        await Promise.all(workers);
+            const item = queue.shift();
 
-        stopProgressUpdates();
+            if (!item) break;
 
-        // Cancellation: preserve completed uploads and clear
-        // remaining selections.
-        if (cancelRequestedRef.current) {
-          currentBatch.forEach((item) => {
-            URL.revokeObjectURL(item.preview);
-          });
-
-          pendingFilesRef.current = [];
-          setPendingCount(0);
-
-          filesRef.current = [];
-          setFiles([]);
-
-          break;
-        }
-
-        const failedFiles = currentBatch.filter(
-          (_, index) => !successfulIndexes.has(index)
-        );
-
-        currentBatch.forEach((item, index) => {
-          if (successfulIndexes.has(index)) {
-            URL.revokeObjectURL(item.preview);
-          }
-        });
-
-        // Keep failed and unprocessed images visible for retry.
-        if (failedFiles.length > 0) {
-          setFiles((prev) => {
-            const kept = prev.filter(
-              (_, index) => !successfulIndexes.has(index)
+            // Use the correct index in the combined visible list.
+            const success = await uploadSingleFile(
+              item.file,
+              batchOffset + item.index
             );
 
-            filesRef.current = kept;
-
-            return kept;
-          });
-
-          break;
+            if (success) {
+              successfulIndexes.add(item.index);
+            }
+          }
         }
+      );
 
-        // Load the next batch only after this batch succeeds.
-        const nextBatch = pendingFilesRef.current
-          .splice(0, BATCH_SIZE)
-          .map((file) => ({
-            file,
-            preview: URL.createObjectURL(file),
-            progress: 0,
-            status: "pending" as const,
-          }));
+      await Promise.all(workers);
 
-        setPendingCount(pendingFilesRef.current.length);
+      stopProgressUpdates();
 
-        filesRef.current = nextBatch;
-        setFiles(nextBatch);
+      // Cancellation: preserve existing cancellation behaviour.
+      if (cancelRequestedRef.current) {
+        filesRef.current.forEach((item) => {
+          URL.revokeObjectURL(item.preview);
+        });
 
-        currentBatch = nextBatch;
+        pendingFilesRef.current = [];
+        setPendingCount(0);
+
+        filesRef.current = [];
+        setFiles([]);
+
+        break;
       }
-      const duplicateCount = duplicateCountRef.current;
 
-if (duplicateCount > 0) {
-  toast.info(
-    `${duplicateCount} duplicate photo${duplicateCount === 1 ? " was" : "s were"} skipped because ${
-      duplicateCount === 1 ? "it already exists" : "they already exist"
-    }.`,
-    {
-      autoClose: false,
-    }
-  );
-}
+      // Read the latest file objects so Failed status is preserved.
+      const latestBatchItems = filesRef.current.slice(
+        batchOffset,
+        batchOffset + currentBatch.length
+      );
 
-      startTransition(() => {
-        router.refresh();
+      // Keep every unsuccessful or unprocessed photo.
+      const batchFailedItems = latestBatchItems.filter(
+        (_, index) => !successfulIndexes.has(index)
+      );
+
+      failedItems.push(...batchFailedItems);
+
+      // Revoke previews only for successfully uploaded photos.
+      currentBatch.forEach((item, index) => {
+        if (successfulIndexes.has(index)) {
+          URL.revokeObjectURL(item.preview);
+        }
       });
-    } finally {
-      cancelRequestedRef.current = false;
 
-      setIsCancelling(false);
-      setIsUploading(false);
-      setUploadActive(false);
+      // If the studio limit is reached, stop loading new batches.
+      if (limitReachedRef.current) {
+        break;
+      }
 
-      resolveUploadDoneRef.current?.();
+      // Load the next batch only after current workers and retries finish.
+      const nextBatch = pendingFilesRef.current
+        .splice(0, BATCH_SIZE)
+        .map((file) => ({
+          file,
+          preview: URL.createObjectURL(file),
+          progress: 0,
+          status: "pending" as const,
+        }));
 
-      resolveUploadDoneRef.current = null;
-      uploadDoneRef.current = null;
+      setPendingCount(pendingFilesRef.current.length);
+
+      currentBatch = nextBatch;
     }
-  };
+
+    // Show all photos that still need attention.
+    // Successfully uploaded photos have already been removed.
+    if (!cancelRequestedRef.current) {
+      filesRef.current = failedItems;
+      setFiles(failedItems);
+    }
+
+    const duplicateCount = duplicateCountRef.current;
+
+    if (duplicateCount > 0) {
+      toast.info(
+        `${duplicateCount} duplicate photo${duplicateCount === 1 ? " was" : "s were"} skipped because ${
+          duplicateCount === 1 ? "it already exists" : "they already exist"
+        }.`,
+        {
+          autoClose: false,
+        }
+      );
+    }
+
+    startTransition(() => {
+      router.refresh();
+    });
+  } finally {
+    cancelRequestedRef.current = false;
+
+    setIsCancelling(false);
+    setIsUploading(false);
+    setUploadActive(false);
+
+    resolveUploadDoneRef.current?.();
+
+    resolveUploadDoneRef.current = null;
+    uploadDoneRef.current = null;
+  }
+};
+
+
 
   const completedCount = uploadedCount + failedCount;
 
