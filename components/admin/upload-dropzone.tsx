@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
+  type ChangeEvent,
   useCallback,
   useEffect,
   useRef,
@@ -62,7 +63,7 @@ const isStudioLimitError = (
   data.code === "STUDIO_LIMIT_REACHED" ||
   (!res.ok && /limit/i.test(data.message || data.error || ""));
 
-const MAX_FILES_PER_UPLOAD = 450;
+const MAX_FILES_PER_UPLOAD = 2000;
 
 export default function UploadDropzone({
   folderId,
@@ -77,6 +78,7 @@ export default function UploadDropzone({
   const uploadDoneRef = useRef<Promise<void> | null>(null);
   const resolveUploadDoneRef = useRef<(() => void) | null>(null);
   const cancelUploadRef = useRef<() => void>(() => { });
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
 
   const [files, setFiles] = useState<UploadFile[]>([]);
   const [isRefreshing, startTransition] = useTransition();
@@ -199,6 +201,33 @@ export default function UploadDropzone({
       setFiles(updatedFiles);
     }
   }, []);
+
+  const handleFolderSelection = useCallback(
+  (event: ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = Array.from(event.target.files ?? []);
+
+    const supportedFiles = selectedFiles.filter(
+      (file) =>
+        file.type.startsWith("image/") &&
+        file.type !== "image/svg+xml"
+    );
+
+    const skipped = selectedFiles.length - supportedFiles.length;
+
+    if (skipped > 0) {
+      toast.info(
+        `${skipped} unsupported file${skipped === 1 ? " was" : "s were"} skipped. Only supported images can be uploaded.`
+      );
+    }
+
+    if (supportedFiles.length > 0) {
+      onDrop(supportedFiles);
+    }
+
+    event.target.value = "";
+  },
+  [onDrop]
+);
 
   const removeFile = (index: number) => {
     const currentFiles = filesRef.current;
@@ -854,40 +883,97 @@ const uploadAll = async () => {
 
   return (
     <div>
-      {/* Dropzone */}
+     
+    {/* Unified Upload Card */}
+    <div className="rounded-2xl border border-zinc-700 bg-zinc-900 p-4 sm:p-6">
+      <div className="mb-5 text-center">
+        <h2 className="text-xl font-semibold text-white">
+          Upload Photos
+        </h2>
+        <p className="mt-2 text-sm text-zinc-400">
+          Choose how you want to add your photos
+        </p>
+      </div>
+
+      {/* Drag & Drop Images */}
       <div
         {...getRootProps()}
-        className={`flex min-h-[250px] cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed transition ${isDragActive
+        className={`flex min-h-[190px] cursor-pointer items-center justify-center rounded-xl border-2 border-dashed transition ${
+          isDragActive
             ? "border-white bg-zinc-800"
-            : "border-zinc-700 bg-zinc-900"
-          } ${isUploading
-            ? "cursor-not-allowed opacity-50"
-            : ""
-          }`}
+            : "border-zinc-700 bg-zinc-950/40 hover:border-zinc-500"
+        } ${
+          isUploading ? "cursor-not-allowed opacity-50" : ""
+        }`}
       >
         <input
           {...getInputProps()}
           disabled={isUploading}
         />
 
-        <div className="text-center">
-          <h2 className="text-xl font-semibold">
+        <div className="text-center px-4 py-6">
+          <h3 className="text-lg font-semibold text-white">
             Drag & Drop Images
-          </h2>
+          </h3>
 
           <p className="mt-2 text-sm text-zinc-400">
-            Your Moments, All in One Place
+            Drop your photos here or click to browse
           </p>
 
           <span className="mt-4 inline-block rounded-full border border-zinc-700 bg-zinc-800 px-4 py-1.5 text-xs text-zinc-300">
-            Maximum {MAX_FILES_PER_UPLOAD} photos per batch.
+            Maximum {MAX_FILES_PER_UPLOAD} photos per upload
           </span>
         </div>
       </div>
 
-      <p className="mt-2 text-xs text-zinc-500">
+      {/* OR Separator */}
+      <div className="my-5 flex items-center gap-3">
+        <div className="h-px flex-1 bg-zinc-700" />
+        <span className="text-xs font-medium text-zinc-500">OR</span>
+        <div className="h-px flex-1 bg-zinc-700" />
+      </div>
+
+      {/* Folder Selection */}
+      <div className="rounded-xl border border-zinc-700 bg-zinc-800/40 p-4 text-center">
+        <h3 className="text-base font-semibold text-white">
+          Upload an Entire Folder
+        </h3>
+
+        <p className="mt-2 text-sm text-zinc-400">
+          Select a folder, including images inside subfolders
+        </p>
+
+        <button
+          type="button"
+          onClick={() => folderInputRef.current?.click()}
+          disabled={isUploading}
+          className="mt-4 rounded-xl border border-zinc-600 bg-zinc-800 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Select Folder
+        </button>
+
+        <input
+          ref={(element) => {
+            folderInputRef.current = element;
+
+            if (element) {
+              element.setAttribute("webkitdirectory", "");
+            }
+          }}
+          type="file"
+          multiple
+          accept="image/*"
+          onChange={handleFolderSelection}
+          disabled={isUploading}
+          className="hidden"
+        />
+      </div>
+
+      <p className="mt-4 text-center text-xs text-zinc-500">
         {files.length + pendingCount} / {MAX_FILES_PER_UPLOAD} images selected
       </p>
+    </div>
+
 
       {/* Upload Progress */}
       {isUploading && (
