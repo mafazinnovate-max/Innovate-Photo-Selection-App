@@ -43,6 +43,7 @@ export async function middleware(req: NextRequest) {
     const publicApiRoutes = [
         "/api/login",
         "/api/signup",
+        "/api/public-logo",
     ];
 
     const isPublicApi = publicApiRoutes.some((route) =>
