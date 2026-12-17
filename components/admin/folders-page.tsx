@@ -17,6 +17,7 @@ import {
   RefreshCcw,
   Trash2,
   Search,
+  BookOpen,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -468,6 +469,15 @@ export default function FoldersPage({
           </div>
 
      <div className="flex w-full min-w-0 flex-col gap-3 sm:flex-row md:w-auto">
+
+      <Link
+  href={`/album/${eventId}`}
+  className="group inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-3 font-medium text-zinc-100 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-zinc-500 hover:bg-zinc-800 hover:shadow-lg active:scale-[0.98] sm:w-auto"
+>
+  <BookOpen size={17} />
+  E-Album
+</Link>
+
   <Link
     href={`/events/${eventId}/edit`}
     className="group inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-3 font-medium text-zinc-100 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-zinc-500 hover:bg-zinc-800 hover:shadow-lg active:scale-[0.98] sm:w-auto"
