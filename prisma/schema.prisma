@@ -602,3 +602,22 @@ model Payslip {
   @@index([studioId, month])
   @@index([staffId, status, month])
 }
+
+
+model PasswordResetOtp {
+  id                 String   @id @default(cuid())
+  accountType        String
+  accountId          String
+  otpHash            String
+  expiresAt          DateTime
+  attempts           Int      @default(0)
+  verifiedAt         DateTime?
+  resetTokenHash     String?
+  resetTokenExpiresAt DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([accountType, accountId])
+  @@index([expiresAt])
+}
+

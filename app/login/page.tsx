@@ -238,6 +238,20 @@ function LoginForm({
                         </button>
                     </div>
                 </div>
+
+                {/* Forgot Password */}
+<div className="flex justify-end -mt-3">
+    <Link
+        href="/forgot-password"
+        className={`text-[clamp(12px,1.1cqw,17px)] font-semibold underline underline-offset-4 transition-colors ${
+            standalone
+                ? "text-[#FFC21A] hover:text-[#FFD85A]"
+                : "text-[#A66F00] hover:text-[#171513]"
+        }`}
+    >
+        Forgot Password?
+    </Link>
+</div>
             </div>
 
             {/* Login button and security message */}
