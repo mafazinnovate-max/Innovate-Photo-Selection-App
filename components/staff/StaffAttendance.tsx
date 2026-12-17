@@ -627,7 +627,7 @@ export default function StaffAttendance() {
                         </span>
                     </div>
 
-                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[var(--sp-t)]">
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[var(--sp-tx)]">
                         {attendance.workReport}
                     </p>
                 </div>
