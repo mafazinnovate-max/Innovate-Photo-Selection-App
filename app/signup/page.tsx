@@ -32,6 +32,8 @@ const STEP_TWO_ORDER: FieldId[] = ["username", "password", "confirmPassword"];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const SPECIAL_CHARACTERS = "!@#$%^&*()-_=+[]{};:'\",.<>/?\\|`~";
+
 /* ---------- UI tokens (styling only) ----------
    bg        #16171b   page
    card      #23262c   form card
@@ -218,6 +220,25 @@ export default function SignupPage() {
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
 
+    const hasMinLength = password.length >= 8;
+const hasUppercase = /[A-Z]/.test(password);
+const hasSpecialCharacter = [...password].some((character) =>
+    SPECIAL_CHARACTERS.includes(character)
+);
+
+const passwordRulesMet = [
+    hasMinLength,
+    hasUppercase,
+    hasSpecialCharacter,
+].filter(Boolean).length;
+
+const passwordStrength =
+    passwordRulesMet === 3
+        ? "Strong"
+        : passwordRulesMet === 2
+            ? "Medium"
+            : "Weak";
+
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -238,7 +259,7 @@ export default function SignupPage() {
                     setLogoUrl(data.logoUrl);
                 }
             } catch (error) {
-                console.error("Failed to load Picknovate logo:", error);
+                console.error("Failed to load Picknnovate logo:", error);
             }
         };
 
@@ -343,12 +364,19 @@ export default function SignupPage() {
         const next: Errors = {};
 
         if (!username.trim()) next.username = "Choose a username.";
-
-        if (!password) {
-            next.password = "Create a password.";
-        } else if (password.length < 8) {
-            next.password = "Password must be at least 8 characters.";
-        }
+if (!password) {
+    next.password = "Create a password.";
+} else if (password.length < 8) {
+    next.password = "Password must be at least 8 characters.";
+} else if (!/[A-Z]/.test(password)) {
+    next.password = "Password must contain at least one uppercase letter.";
+} else if (
+    ![...password].some((character) =>
+        SPECIAL_CHARACTERS.includes(character)
+    )
+) {
+    next.password = "Password must contain at least one special character.";
+}
 
         if (!confirmPassword) {
             next.confirmPassword = "Confirm your password.";
@@ -437,7 +465,7 @@ export default function SignupPage() {
                     <div className="flex w-full max-w-md flex-col lg:max-h-full lg:min-h-0">
                         <div className="mb-3 flex-none text-center sm:mb-4">
                             <div className="mb-2 inline-flex rounded-full border border-[#3a3d44] bg-[#1d1f24] px-3.5 py-1 text-xs font-semibold tracking-wide text-[#ffc93c]">
-                                3-Day Free Trial
+                                15-Day Free Trial
                             </div>
 
                             <h1 className="text-xl font-bold tracking-tight text-[#f5f1e8] sm:text-2xl">
@@ -621,35 +649,119 @@ export default function SignupPage() {
                                             />
                                         </Field>
 
-                                        <Field
-                                            id="password"
-                                            label="Password"
-                                            error={errors.password}
-                                            hint="Use at least 8 characters."
-                                        >
-                                            <div className="relative">
-                                                <input
-                                                    {...fieldProps("password", "pr-12")}
-                                                    {...bind("password", password, setPassword)}
-                                                    type={showPassword ? "text" : "password"}
-                                                    placeholder="Create a password"
-                                                    autoComplete="new-password"
-                                                    enterKeyHint="next"
-                                                />
+<Field
+    id="password"
+    label="Password"
+    error={errors.password}
+>
+    <div className="relative">
+        <input
+            {...fieldProps("password", "pr-12")}
+            {...bind("password", password, setPassword)}
+            type={showPassword ? "text" : "password"}
+            placeholder="Create a password"
+            autoComplete="new-password"
+            enterKeyHint="next"
+        />
 
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setShowPassword((value) => !value)}
-                                                    aria-label={
-                                                        showPassword ? "Hide password" : "Show password"
-                                                    }
-                                                    aria-pressed={showPassword}
-                                                    className={eyeButtonClass}
-                                                >
-                                                    <EyeIcon open={showPassword} />
-                                                </button>
-                                            </div>
-                                        </Field>
+        <button
+            type="button"
+            onClick={() => setShowPassword((value) => !value)}
+            aria-label={
+                showPassword ? "Hide password" : "Show password"
+            }
+            aria-pressed={showPassword}
+            className={eyeButtonClass}
+        >
+            <EyeIcon open={showPassword} />
+        </button>
+    </div>
+
+    {password.length > 0 && (
+        <div className="mt-3 space-y-2.5">
+            <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                    <span className="text-xs font-medium text-[#a9abb0]">
+                        Password strength
+                    </span>
+
+                    <span
+                        className={`text-xs font-bold ${
+                            passwordRulesMet === 3
+                                ? "text-green-400"
+                                : passwordRulesMet === 2
+                                    ? "text-yellow-400"
+                                    : "text-red-400"
+                        }`}
+                    >
+                        {passwordStrength}
+                    </span>
+                </div>
+
+                <div
+                    className="flex gap-1.5"
+                    role="progressbar"
+                    aria-label="Password strength"
+                    aria-valuemin={0}
+                    aria-valuemax={3}
+                    aria-valuenow={passwordRulesMet}
+                    aria-valuetext={`${passwordStrength}: ${passwordRulesMet} of 3 requirements met`}
+                >
+                    {[0, 1, 2].map((index) => (
+                        <span
+                            key={index}
+                            className={`h-1.5 flex-1 rounded-full transition-colors ${
+                                index < passwordRulesMet
+                                    ? passwordRulesMet === 3
+                                        ? "bg-green-400"
+                                        : passwordRulesMet === 2
+                                            ? "bg-yellow-400"
+                                            : "bg-red-400"
+                                    : "bg-[#3a3d44]"
+                            }`}
+                        />
+                    ))}
+                </div>
+            </div>
+
+            <div className="space-y-1.5">
+                {[
+                    {
+                        label: "At least 8 characters",
+                        met: hasMinLength,
+                    },
+                    {
+                        label: "At least one uppercase letter (A–Z)",
+                        met: hasUppercase,
+                    },
+                    {
+                        label: "At least one special character (!@#$...)",
+                        met: hasSpecialCharacter,
+                    },
+                ].map((rule) => (
+                    <div
+                        key={rule.label}
+                        className={`flex items-center gap-2 text-xs ${
+                            rule.met
+                                ? "text-green-400"
+                                : "text-[#8f9299]"
+                        }`}
+                    >
+                        <span
+                            className="flex h-4 w-4 items-center justify-center rounded-full text-[11px] font-bold"
+                            aria-hidden="true"
+                        >
+                            {rule.met ? "✓" : "○"}
+                        </span>
+
+                        <span>{rule.label}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    )}
+</Field>
+
 
                                         <Field
                                             id="confirmPassword"
@@ -742,7 +854,7 @@ export default function SignupPage() {
                         </p>
 
                         <p className="mt-1 flex-none text-center text-xs leading-5 text-[#8f9299]">
-                            3 days free · No commitment
+                            15 days free · No commitment
                         </p>
                     </div>
                 </div>

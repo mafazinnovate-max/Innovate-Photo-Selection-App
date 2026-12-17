@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Figtree } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,12 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#09090b",
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
 
@@ -33,6 +39,14 @@ export const metadata: Metadata = {
     "PICKNNOVATE is an all-in-one platform for photography studios. Simplify online photo selection, client proofing, project management, contracts, quotations, team management and business websites.",
 
   applicationName: "PICKNNOVATE",
+
+  manifest: "/manifest.webmanifest",
+
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "PICKNNOVATE",
+  },
 
   keywords: [
     "PICKNNOVATE",
@@ -71,7 +85,7 @@ export const metadata: Metadata = {
       "One connected workspace for photography studios. Manage photo selection, projects, documents, teams and your business website.",
     images: [
       {
-        url: "/picknovate-logo.png",
+        url: "/picknnovate-logo.jpeg",
         width: 1024,
         height: 1024,
         alt: "PICKNNOVATE",
@@ -84,13 +98,25 @@ export const metadata: Metadata = {
     title: "PICKNNOVATE | Photography Studio Management Software",
     description:
       "Simplify photo selection, studio management and your photography business with PICKNNOVATE.",
-    images: ["/picknovate-logo.png"],
+    images: ["/picknnovate-logo.jpeg"],
   },
 
   icons: {
-    icon: "/picknovate-logo.png",
-    shortcut: "/picknovate-logo.png",
-    apple: "/picknovate-logo.png",
+    icon: [
+      { url: "/favicon.ico" },
+      {
+        url: "/favicon-48x48.png",
+        sizes: "48x48",
+        type: "image/png",
+      },
+      {
+        url: "/favicon-32x32.png",
+        sizes: "32x32",
+        type: "image/png",
+      },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/apple-touch-icon.png",
   },
 };
 

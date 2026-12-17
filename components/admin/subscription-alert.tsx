@@ -37,7 +37,7 @@ export default function SubscriptionAlert({
 
     const remainingDays = Math.ceil(
       (endDate.getTime() - now.getTime()) /
-        millisecondsPerDay,
+      millisecondsPerDay,
     );
 
     /*
@@ -115,7 +115,7 @@ export default function SubscriptionAlert({
           ({ closeToast }) => (
             <div className="relative pr-6">
               <div className="font-semibold">
-                Ready to continue with Picknovate?
+                Ready to continue with Picknnovate?
               </div>
 
               <div className="mt-1 text-sm">
@@ -190,8 +190,7 @@ export default function SubscriptionAlert({
       alertsHandledThisPageLoad.add(alertKey);
 
       toast.warning(
-        `Your subscription will expire in ${remainingDays} ${
-          remainingDays === 1 ? "day" : "days"
+        `Your subscription will expire in ${remainingDays} ${remainingDays === 1 ? "day" : "days"
         }. Please contact the administrator to renew your subscription.`,
       );
     }

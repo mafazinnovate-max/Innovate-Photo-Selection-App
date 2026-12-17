@@ -234,10 +234,10 @@ export default function HeroTextReveal() {
         };
 
         if (
-            document.documentElement.dataset.picknovateIntro === "playing"
+            document.documentElement.dataset.picknnovateIntro === "playing"
         ) {
             window.addEventListener(
-                "picknovate:intro-complete",
+                "picknnovate:intro-complete",
                 handleIntroComplete
             );
         } else {
@@ -252,7 +252,7 @@ export default function HeroTextReveal() {
             });
 
             window.removeEventListener(
-                "picknovate:intro-complete",
+                "picknnovate:intro-complete",
                 handleIntroComplete
             );
 
@@ -281,12 +281,23 @@ export default function HeroTextReveal() {
             <span className="block overflow-hidden">
                 <span className="hero-reveal-line block">
                     <span className="hero-interactive-line inline-block">
-                        {renderInteractiveText("Less admin.")}
+                        {/* {renderInteractiveText("Less admin.")} */}
+                        {renderInteractiveText("Smart Photo")}
+
                     </span>
                 </span>
             </span>
 
             <span className="block overflow-hidden">
+                <span className="hero-reveal-line block">
+                    <span className="hero-interactive-line inline-block">
+                        {/* {renderInteractiveText("Faster")} */}
+                        {renderInteractiveText("Selection.")}
+                    </span>
+                </span>
+            </span>
+
+            {/* <span className="block overflow-hidden">
                 <span className="hero-reveal-line block">
                     <span className="hero-interactive-line inline-block">
                         {renderInteractiveText("Faster")}
@@ -300,7 +311,7 @@ export default function HeroTextReveal() {
                         {renderInteractiveText("Workflow.")}
                     </span>
                 </span>
-            </span>
+            </span> */}
         </h1>
     );
 }
