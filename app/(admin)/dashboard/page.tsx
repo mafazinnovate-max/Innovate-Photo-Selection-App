@@ -189,47 +189,47 @@ export default async function DashboardPage() {
   // Events created during the current subscription period.
   const subscriptionPeriodEvents = subscription?.endDate
     ? await prisma.event.count({
-        where: {
-          studioId,
-          createdAt: {
-            gte: subscription.startDate,
-            lte: subscription.endDate,
-          },
+      where: {
+        studioId,
+        createdAt: {
+          gte: subscription.startDate,
+          lte: subscription.endDate,
         },
-      })
+      },
+    })
     : 0;
 
   // Images uploaded during the current subscription period.
   const subscriptionPeriodImages = subscription?.endDate
     ? await prisma.image.count({
-        where: {
-          createdAt: {
-            gte: subscription.startDate,
-            lte: subscription.endDate,
-          },
-          folder: {
-            deletedAt: null,
-            event: {
-              studioId,
-            },
+      where: {
+        createdAt: {
+          gte: subscription.startDate,
+          lte: subscription.endDate,
+        },
+        folder: {
+          deletedAt: null,
+          event: {
+            studioId,
           },
         },
-      })
+      },
+    })
     : 0;
 
   const subscriptionInfo = subscription
     ? {
-        id: subscription.id,
-        plan: subscription.plan,
-        price: subscription.price,
-        status: subscription.status,
-        startDate: subscription.startDate.toISOString(),
-        endDate: subscription.endDate?.toISOString() ?? null,
-        storageLimitGb: subscription.storageLimitGb,
-        maxEvents: subscription.maxEvents,
-        maxCustomers: subscription.maxCustomers,
-        maxImages: subscription.maxImages,
-      }
+      id: subscription.id,
+      plan: subscription.plan,
+      price: subscription.price,
+      status: subscription.status,
+      startDate: subscription.startDate.toISOString(),
+      endDate: subscription.endDate?.toISOString() ?? null,
+      storageLimitGb: subscription.storageLimitGb,
+      maxEvents: subscription.maxEvents,
+      maxCustomers: subscription.maxCustomers,
+      maxImages: subscription.maxImages,
+    }
     : null;
 
   const recentEvents = recentEventsData.map((event) => {
@@ -361,7 +361,7 @@ export default async function DashboardPage() {
       name: event.name,
       clientName: event.clientName,
       eventType: event.eventType,
-      source: "picknovate" as const,
+      source: "picknnovate" as const,
       description: event.description,
       phoneNumber: event.phoneNumber,
       email: event.email,

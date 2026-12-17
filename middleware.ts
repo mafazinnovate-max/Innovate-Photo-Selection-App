@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
@@ -43,6 +44,23 @@ export async function middleware(req: NextRequest) {
     const pathname = req.nextUrl.pathname;
 
     /*
+     * Public API routes
+     */
+    const publicApiRoutes = [
+        "/api/login",
+        "/api/signup",
+        "/api/public-logo",
+    ];
+
+    const isPublicApi = publicApiRoutes.some((route) =>
+        pathname === route || pathname.startsWith(`${route}/`)
+    );
+
+    if (isPublicApi) {
+        return NextResponse.next();
+    }
+
+    /*
      * Public pages
      */
     const publicRoutes = [
@@ -53,48 +71,37 @@ export async function middleware(req: NextRequest) {
     ];
 
     const isPublicPage = publicRoutes.some((route) =>
-        pathname.startsWith(route)
+        route === "/"
+            ? pathname === "/"
+            : pathname === route || pathname.startsWith(`${route}/`)
     );
-
-    if (isPublicPage) {
-        if (pathname === "/login") {
-            const session = await getSession(req);
-
-            if (session?.role === "admin") {
-                return NextResponse.redirect(
-                    new URL("/dashboard", req.url)
-                );
-            }
-
-            if (session?.role === "superadmin") {
-                return NextResponse.redirect(
-                    new URL("/super-admin/dashboard", req.url)
-                );
-            }
-
-            if (session?.role === "staff") {
-                return NextResponse.redirect(
-                    new URL("/staff/dashboard", req.url)
-                );
-            }
-        }
-
-        return NextResponse.next();
-    }
 
     /*
-     * Public API routes
+     * Redirect authenticated users from Login or Signup
      */
-    const publicApiRoutes = [
-        "/api/login",
-        "/api/signup",
-    ];
+    if (pathname === "/login" || pathname === "/signup") {
+        const session = await getSession(req);
 
-    const isPublicApi = publicApiRoutes.some((route) =>
-        pathname.startsWith(route)
-    );
+        if (session?.role === "admin") {
+            return NextResponse.redirect(
+                new URL("/dashboard", req.url)
+            );
+        }
 
-    if (isPublicApi) {
+        if (session?.role === "superadmin") {
+            return NextResponse.redirect(
+                new URL("/super-admin/dashboard", req.url)
+            );
+        }
+
+        if (pathname === "/login" && session?.role === "staff") {
+            return NextResponse.redirect(
+                new URL("/staff/dashboard", req.url)
+            );
+        }
+    }
+
+    if (isPublicPage) {
         return NextResponse.next();
     }
 
@@ -155,12 +162,13 @@ export async function middleware(req: NextRequest) {
     /*
      * Super Admin area
      */
-    if (pathname.startsWith("/super-admin")) {
-        if (session.role !== "superadmin") {
-            return NextResponse.redirect(
-                new URL("/events", req.url)
-            );
-        }
+    if (
+        pathname.startsWith("/super-admin") &&
+        session.role !== "superadmin"
+    ) {
+        return NextResponse.redirect(
+            new URL("/events", req.url)
+        );
     }
 
     /*

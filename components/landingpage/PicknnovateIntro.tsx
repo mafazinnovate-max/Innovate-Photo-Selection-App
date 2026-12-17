@@ -18,7 +18,7 @@ const particles = Array.from({ length: 24 }, (_, i) => {
     };
 });
 
-export default function PicknovateIntro() {
+export default function PicknnovateIntro() {
     const rootRef = useRef<HTMLDivElement>(null);
     const svgRef = useRef<HTMLObjectElement>(null);
 
@@ -28,11 +28,11 @@ export default function PicknovateIntro() {
     // Start the intro and announce its initial state.
     useLayoutEffect(() => {
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            document.documentElement.dataset.picknovateIntro = "complete";
+            document.documentElement.dataset.picknnovateIntro = "complete";
             return;
         }
 
-        document.documentElement.dataset.picknovateIntro = "playing";
+        document.documentElement.dataset.picknnovateIntro = "playing";
         setVisible(true);
     }, []);
 
@@ -66,17 +66,17 @@ export default function PicknovateIntro() {
         const svgDoc = svgObject.contentDocument;
 
         const completeIntro = () => {
-            document.documentElement.dataset.picknovateIntro = "complete";
+            document.documentElement.dataset.picknnovateIntro = "complete";
 
             window.dispatchEvent(
-                new Event("picknovate:intro-complete")
+                new Event("picknnovate:intro-complete")
             );
 
             setVisible(false);
         };
 
         if (!svgDoc) {
-            console.error("Picknovate intro: SVG document could not be loaded.");
+            console.error("Picknnovate intro: SVG document could not be loaded.");
             completeIntro();
             return;
         }
@@ -87,7 +87,7 @@ export default function PicknovateIntro() {
         const wordmark = svgDoc.getElementById("wordmark");
 
         if (!whiteSymbol || !upperGold || !lowerGold || !wordmark) {
-            console.error("Picknovate intro: SVG logo layers are missing.");
+            console.error("Picknnovate intro: SVG logo layers are missing.");
             completeIntro();
             return;
         }
@@ -204,176 +204,176 @@ export default function PicknovateIntro() {
             ease: "power2.out",
         }, 0)
 
-        // Logo pieces assemble from outside the screen.
-        .to(whiteSymbol, {
-            autoAlpha: 1,
-            x: 0,
-            y: 0,
-            rotation: 0,
-            scale: 1,
-            duration: 0.95,
-            ease: "power3.out",
-        }, 0.25)
+            // Logo pieces assemble from outside the screen.
+            .to(whiteSymbol, {
+                autoAlpha: 1,
+                x: 0,
+                y: 0,
+                rotation: 0,
+                scale: 1,
+                duration: 0.95,
+                ease: "power3.out",
+            }, 0.25)
 
-        .to(upperGold, {
-            autoAlpha: 1,
-            x: 0,
-            y: 0,
-            rotation: 0,
-            scale: 1,
-            duration: 0.9,
-            ease: "power3.out",
-        }, 0.55)
+            .to(upperGold, {
+                autoAlpha: 1,
+                x: 0,
+                y: 0,
+                rotation: 0,
+                scale: 1,
+                duration: 0.9,
+                ease: "power3.out",
+            }, 0.55)
 
-        .to(lowerGold, {
-            autoAlpha: 1,
-            x: 0,
-            y: 0,
-            rotation: 0,
-            scale: 1,
-            duration: 1,
-            ease: "power3.out",
-        }, 0.75)
+            .to(lowerGold, {
+                autoAlpha: 1,
+                x: 0,
+                y: 0,
+                rotation: 0,
+                scale: 1,
+                duration: 1,
+                ease: "power3.out",
+            }, 0.75)
 
-        // A subtle settling motion after assembly.
-        .to(upperGold, {
-            rotation: -5,
-            duration: 0.22,
-            ease: "power2.out",
-        }, 1.75)
+            // A subtle settling motion after assembly.
+            .to(upperGold, {
+                rotation: -5,
+                duration: 0.22,
+                ease: "power2.out",
+            }, 1.75)
 
-        .to(upperGold, {
-            rotation: 0,
-            duration: 0.32,
-            ease: "elastic.out(1, 0.55)",
-        }, 1.97)
+            .to(upperGold, {
+                rotation: 0,
+                duration: 0.32,
+                ease: "elastic.out(1, 0.55)",
+            }, 1.97)
 
-        .to(lowerGold, {
-            scale: 1.025,
-            duration: 0.22,
-            ease: "power2.out",
-        }, 1.75)
+            .to(lowerGold, {
+                scale: 1.025,
+                duration: 0.22,
+                ease: "power2.out",
+            }, 1.75)
 
-        .to(lowerGold, {
-            scale: 1,
-            duration: 0.35,
-            ease: "power2.out",
-        }, 1.97)
+            .to(lowerGold, {
+                scale: 1,
+                duration: 0.35,
+                ease: "power2.out",
+            }, 1.97)
 
-        // Soft impact glow behind the assembled logo.
-        .to(impactFlash, {
-            autoAlpha: 0.65,
-            scale: 1.15,
-            duration: 0.28,
-            ease: "power2.out",
-        }, 1.75)
+            // Soft impact glow behind the assembled logo.
+            .to(impactFlash, {
+                autoAlpha: 0.65,
+                scale: 1.15,
+                duration: 0.28,
+                ease: "power2.out",
+            }, 1.75)
 
-        .to(impactFlash, {
-            autoAlpha: 0,
-            scale: 1.5,
-            duration: 0.65,
-            ease: "power2.out",
-        }, 1.98)
+            .to(impactFlash, {
+                autoAlpha: 0,
+                scale: 1.5,
+                duration: 0.65,
+                ease: "power2.out",
+            }, 1.98)
 
-        // Restrained translucent shockwave.
-        .to(impactRing, {
-            autoAlpha: 0.55,
-            scale: 1.35,
-            duration: 0.65,
-            ease: "power2.out",
-        }, 1.75)
+            // Restrained translucent shockwave.
+            .to(impactRing, {
+                autoAlpha: 0.55,
+                scale: 1.35,
+                duration: 0.65,
+                ease: "power2.out",
+            }, 1.75)
 
-        .to(impactRing, {
-            autoAlpha: 0,
-            scale: 1.65,
-            duration: 0.4,
-            ease: "power2.in",
-        }, 2.15)
+            .to(impactRing, {
+                autoAlpha: 0,
+                scale: 1.65,
+                duration: 0.4,
+                ease: "power2.in",
+            }, 2.15)
 
-        // Dust particles spread out from the logo.
-        .to(particleElements, {
-            autoAlpha: 0.8,
-            scale: 1,
-            duration: 0.25,
-            stagger: {
-                each: 0.012,
-                from: "random",
-            },
-            ease: "power2.out",
-        }, 1.78)
+            // Dust particles spread out from the logo.
+            .to(particleElements, {
+                autoAlpha: 0.8,
+                scale: 1,
+                duration: 0.25,
+                stagger: {
+                    each: 0.012,
+                    from: "random",
+                },
+                ease: "power2.out",
+            }, 1.78)
 
-        .to(particleElements, {
-            x: (i) => particles[i].x,
-            y: (i) => particles[i].y,
-            autoAlpha: 0,
-            scale: 0.25,
-            duration: 0.9,
-            stagger: {
-                each: 0.008,
-                from: "random",
-            },
-            ease: "power2.out",
-        }, 1.95)
+            .to(particleElements, {
+                x: (i) => particles[i].x,
+                y: (i) => particles[i].y,
+                autoAlpha: 0,
+                scale: 0.25,
+                duration: 0.9,
+                stagger: {
+                    each: 0.008,
+                    from: "random",
+                },
+                ease: "power2.out",
+            }, 1.95)
 
-        // Wordmark appears after the symbol settles.
-        .to(wordmark, {
-            autoAlpha: 1,
-            y: 0,
-            scale: 1,
-            duration: 0.65,
-            ease: "power3.out",
-        }, 2.05)
+            // Wordmark appears after the symbol settles.
+            .to(wordmark, {
+                autoAlpha: 1,
+                y: 0,
+                scale: 1,
+                duration: 0.65,
+                ease: "power3.out",
+            }, 2.05)
 
-        // Soft reflection passes across the finished logo.
-        .to(sweep, {
-            xPercent: 420,
-            autoAlpha: 0.7,
-            duration: 0.8,
-            ease: "power2.inOut",
-        }, 2.4)
+            // Soft reflection passes across the finished logo.
+            .to(sweep, {
+                xPercent: 420,
+                autoAlpha: 0.7,
+                duration: 0.8,
+                ease: "power2.inOut",
+            }, 2.4)
 
-        .to(sweep, {
-            autoAlpha: 0,
-            duration: 0.2,
-        }, 3.1)
+            .to(sweep, {
+                autoAlpha: 0,
+                duration: 0.2,
+            }, 3.1)
 
-        // A very subtle finishing light.
-        .to(flare, {
-            autoAlpha: 0.45,
-            scaleX: 1,
-            duration: 0.4,
-            ease: "power2.out",
-        }, 2.25)
+            // A very subtle finishing light.
+            .to(flare, {
+                autoAlpha: 0.45,
+                scaleX: 1,
+                duration: 0.4,
+                ease: "power2.out",
+            }, 2.25)
 
-        .to(flare, {
-            autoAlpha: 0,
-            duration: 0.45,
-            ease: "power2.in",
-        }, 2.65)
+            .to(flare, {
+                autoAlpha: 0,
+                duration: 0.45,
+                ease: "power2.in",
+            }, 2.65)
 
-        .to(line, {
-            scaleX: 1,
-            duration: 0.5,
-            ease: "power3.inOut",
-        }, 2.8)
+            .to(line, {
+                scaleX: 1,
+                duration: 0.5,
+                ease: "power3.inOut",
+            }, 2.8)
 
-        .to(tagline, {
-            autoAlpha: 1,
-            y: 0,
-            duration: 0.45,
-            ease: "power2.out",
-        }, 2.9)
+            .to(tagline, {
+                autoAlpha: 1,
+                y: 0,
+                duration: 0.45,
+                ease: "power2.out",
+            }, 2.9)
 
-        .to({}, {
-            duration: 0.35,
-        })
+            .to({}, {
+                duration: 0.35,
+            })
 
-        .to(root, {
-            autoAlpha: 0,
-            scale: 1.025,
-            duration: 0.55,
-            ease: "power2.inOut",
-        });
+            .to(root, {
+                autoAlpha: 0,
+                scale: 1.025,
+                duration: 0.55,
+                ease: "power2.inOut",
+            });
 
         return () => {
             tl.kill();
@@ -420,11 +420,10 @@ export default function PicknovateIntro() {
                     {particles.map((particle) => (
                         <span
                             key={particle.id}
-                            className={`intro-particle pointer-events-none absolute left-1/2 top-1/2 rounded-full ${
-                                particle.warm
-                                    ? "bg-[#D8C69B]"
-                                    : "bg-[#F4F1EA]"
-                            } shadow-[0_0_8px_rgba(244,241,234,0.35)]`}
+                            className={`intro-particle pointer-events-none absolute left-1/2 top-1/2 rounded-full ${particle.warm
+                                ? "bg-[#D8C69B]"
+                                : "bg-[#F4F1EA]"
+                                } shadow-[0_0_8px_rgba(244,241,234,0.35)]`}
                             style={{
                                 width: particle.size,
                                 height: particle.size,
@@ -438,9 +437,9 @@ export default function PicknovateIntro() {
                     <div className="relative z-10 h-full w-full">
                         <object
                             ref={svgRef}
-                            data="/picknovate-intro/logo-layers.svg"
+                            data="/picknnovate-intro/logo-layers.svg"
                             type="image/svg+xml"
-                            aria-label="Picknovate logo"
+                            aria-label="Picknnovate logo"
                             onLoad={() => setSvgReady(true)}
                             className="pointer-events-none h-full w-full"
                         />

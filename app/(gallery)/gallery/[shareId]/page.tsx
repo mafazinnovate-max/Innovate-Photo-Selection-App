@@ -20,15 +20,15 @@ export default async function GalleryPage({
   const { shareId } = await params;
   const { parentId } = (await searchParams) || {};
 
- const event = await prisma.event.findFirst({
-  where: {
-    shareId,
-    deletedAt: null,
-  },
-  include: {
-    studio: true,
-  },
-});
+  const event = await prisma.event.findFirst({
+    where: {
+      shareId,
+      deletedAt: null,
+    },
+    include: {
+      studio: true,
+    },
+  });
 
   const superAdmin = await prisma.superAdmin.findFirst({
     select: {
@@ -197,7 +197,7 @@ export default async function GalleryPage({
     })
   );
 
-   const selectedImages = await prisma.image.findMany({
+  const selectedImages = await prisma.image.findMany({
     where: {
       folder: {
         eventId: event.id,
@@ -388,9 +388,8 @@ export default async function GalleryPage({
             {folders.map((folder, index) => (
               <div
                 key={folder.id}
-                className={`flex items-center justify-between gap-4 px-6 py-4 sm:px-7 ${
-                  index !== 0 ? "border-t border-white/5" : ""
-                }`}
+                className={`flex items-center justify-between gap-4 px-6 py-4 sm:px-7 ${index !== 0 ? "border-t border-white/5" : ""
+                  }`}
               >
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0 max-w-full">
@@ -476,7 +475,7 @@ export default async function GalleryPage({
         ))}
       </div>
 
-      {/* Picknovate Branding */}
+      {/* Picknnovate Branding */}
       <div className="border-t border-white/10 bg-black px-5 py-10 sm:py-12">
         <div className="flex flex-col items-center justify-center">
           <p className="text-[9px] font-medium uppercase tracking-[0.4em] text-zinc-600">
@@ -486,7 +485,7 @@ export default async function GalleryPage({
           {superAdmin?.logoUrl && (
             <img
               src={superAdmin.logoUrl}
-              alt="Picknovate"
+              alt="Picknnovate"
               width={140}
               height={140}
               loading="eager"
