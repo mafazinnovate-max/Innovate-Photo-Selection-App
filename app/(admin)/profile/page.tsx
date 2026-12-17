@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 
-import PicknovateLoader from "@/components/admin/picknovate-loader";
+import PicknnovateLoader from "@/components/admin/picknnovate-loader";
 import PremiumTemplate from "@/app/studio/templates/premium-template";
 import Image from "next/image";
 
@@ -1384,7 +1384,7 @@ export default function ProfilePage() {
     return (
       <main className="min-h-screen bg-black">
         <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center lg:min-h-screen">
-          <PicknovateLoader />
+          <PicknnovateLoader />
         </div>
       </main>
     );
@@ -1488,8 +1488,8 @@ export default function ProfilePage() {
                   onClick={() => handleFreeTemplateClick(template.key)}
                   disabled={savingTemplate}
                   className={`rounded-xl border p-4 text-left transition ${isSelected
-                      ? "border-yellow-500 bg-yellow-500/10"
-                      : "border-white/10 bg-white/[0.02] hover:border-white/30"
+                    ? "border-yellow-500 bg-yellow-500/10"
+                    : "border-white/10 bg-white/[0.02] hover:border-white/30"
                     }`}
                 >
                   <div className="relative mb-3 aspect-video w-full overflow-hidden rounded-lg bg-[#202020]">
@@ -1743,8 +1743,8 @@ export default function ProfilePage() {
               onClick={handlePremiumSelect}
               aria-pressed={premiumSelected}
               className={`group mt-6 grid w-full gap-6 rounded-2xl border bg-black/40 p-4 text-left backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-black/55 hover:shadow-[0_18px_50px_rgba(212,175,55,0.12)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] sm:p-5 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-8 ${premiumSelected
-                  ? "border-[#d4af37] ring-1 ring-[#d4af37]/60"
-                  : "border-[#d4af37]/30 hover:border-[#d4af37]/70"
+                ? "border-[#d4af37] ring-1 ring-[#d4af37]/60"
+                : "border-[#d4af37]/30 hover:border-[#d4af37]/70"
                 }`}
             >
               {/* LEFT: Browser preview */}
@@ -1764,7 +1764,7 @@ export default function ProfilePage() {
                 <span className="relative block aspect-[1.04/1] w-full overflow-hidden rounded-lg bg-black">
                   <Image
                     src="/template-preview/premium-template.png"
-                    alt="Picknovate Photography Website Preview"
+                    alt="Picknnovate Photography Website Preview"
                     fill
                     priority
                     sizes="(max-width: 1024px) 100vw, 50vw"
@@ -2644,8 +2644,8 @@ export default function ProfilePage() {
           <label
             htmlFor="portfolioPhotos"
             className={`group mt-6 flex min-h-44 flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-10 text-center transition-colors duration-200 ${portfolioPhotos.length >= 25 || uploadingPortfolio
-                ? "cursor-not-allowed border-zinc-800 bg-zinc-950 opacity-50"
-                : "cursor-pointer border-zinc-700 bg-zinc-900/40 hover:border-zinc-500 hover:bg-zinc-900/70"
+              ? "cursor-not-allowed border-zinc-800 bg-zinc-950 opacity-50"
+              : "cursor-pointer border-zinc-700 bg-zinc-900/40 hover:border-zinc-500 hover:bg-zinc-900/70"
               }`}
           >
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-zinc-700 bg-zinc-950 text-2xl text-zinc-500 transition-colors group-hover:border-zinc-500 group-hover:text-zinc-300">
@@ -2654,8 +2654,8 @@ export default function ProfilePage() {
 
             <p
               className={`mt-4 text-sm font-semibold ${portfolioPhotos.length >= 25
-                  ? "text-red-400"
-                  : "text-zinc-300"
+                ? "text-red-400"
+                : "text-zinc-300"
                 }`}
             >
               {portfolioPhotos.length >= 25
@@ -2703,8 +2703,8 @@ export default function ProfilePage() {
                   className="h-full rounded-full bg-emerald-400 transition-all duration-300"
                   style={{
                     width: `${portfolioUploadTotal > 0
-                        ? (portfolioUploadProgress / portfolioUploadTotal) * 100
-                        : 0
+                      ? (portfolioUploadProgress / portfolioUploadTotal) * 100
+                      : 0
                       }%`,
                   }}
                 />
@@ -2778,8 +2778,8 @@ export default function ProfilePage() {
                     <div
                       key={photo.id ?? photo.publicId ?? photo.preview}
                       className={`group relative aspect-square overflow-hidden rounded-lg border bg-zinc-900 transition-all duration-200 ${isSelected
-                          ? "border-yellow-400 ring-2 ring-yellow-400/50"
-                          : "border-zinc-800"
+                        ? "border-yellow-400 ring-2 ring-yellow-400/50"
+                        : "border-zinc-800"
                         }`}
                     >
                       <button
@@ -2799,8 +2799,8 @@ export default function ProfilePage() {
 
                       <div
                         className={`pointer-events-none absolute inset-0 transition-colors ${isSelected
-                            ? "bg-yellow-400/10"
-                            : "bg-black/0 group-hover:bg-black/30"
+                          ? "bg-yellow-400/10"
+                          : "bg-black/0 group-hover:bg-black/30"
                           }`}
                       />
 
@@ -2818,8 +2818,8 @@ export default function ProfilePage() {
                         }
                         aria-pressed={isSelected}
                         className={`absolute left-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-lg border shadow-lg backdrop-blur-md transition-all ${isSelected
-                            ? "border-yellow-400 bg-yellow-400 text-black"
-                            : "border-white/40 bg-black/65 text-white hover:border-white hover:bg-black/85 sm:opacity-0 sm:group-hover:opacity-100"
+                          ? "border-yellow-400 bg-yellow-400 text-black"
+                          : "border-white/40 bg-black/65 text-white hover:border-white hover:bg-black/85 sm:opacity-0 sm:group-hover:opacity-100"
                           }`}
                       >
                         {isSelected ? (

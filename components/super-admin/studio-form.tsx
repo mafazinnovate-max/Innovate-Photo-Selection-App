@@ -30,9 +30,9 @@ export type StudioPlan =
 
 export const PLAN_PRICES: Record<StudioPlan, number> = {
     Trial: 0,
-    Basic: 1999,
-    Pro: 4999,
-    Premium: 9999,
+    Basic: 1499,
+    Pro: 2999,
+    Premium: 5499,
 };
 export type StudioStatus = "Active" | "Inactive";
 

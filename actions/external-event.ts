@@ -43,7 +43,7 @@ const getAuthorizedAdminSession = async () => {
         return null;
     }
 
-        return {
+    return {
         ...session,
         adminId: session.adminId!,
         studioId: session.studioId!,
@@ -251,7 +251,7 @@ export const deleteExternalEvent = async (id: string) => {
         /*
          * Permanent deletion.
          *
-         * Unlike Picknovate Events, External Events are
+         * Unlike Picknnovate Events, External Events are
          * completely removed from the database.
          */
         await prisma.externalEvent.delete({

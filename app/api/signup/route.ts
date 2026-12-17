@@ -41,7 +41,7 @@ function getISTWallClockDate(date: Date) {
 function getTrialEndDate(startDate: Date) {
     const endDate = new Date(startDate);
 
-    endDate.setUTCDate(endDate.getUTCDate() + 3);
+    endDate.setUTCDate(endDate.getUTCDate() + 15);
 
     endDate.setUTCHours(0, 0, 0, 0);
 
@@ -138,18 +138,47 @@ export async function POST(req: Request) {
             );
         }
 
-        if (password.length < 8) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message:
-                        "Password must be at least 8 characters.",
-                },
-                {
-                    status: 400,
-                }
-            );
+       if (password.length < 8) {
+    return NextResponse.json(
+        {
+            success: false,
+            message: "Password must be at least 8 characters.",
+        },
+        {
+            status: 400,
         }
+    );
+}
+
+if (!/[A-Z]/.test(password)) {
+    return NextResponse.json(
+        {
+            success: false,
+            message: "Password must contain at least one uppercase letter.",
+        },
+        {
+            status: 400,
+        }
+    );
+}
+
+const specialCharacters = "!@#$%^&*()-_=+[]{};:'\",.<>/?\\|`~";
+
+if (
+    ![...password].some((character) =>
+        specialCharacters.includes(character)
+    )
+) {
+    return NextResponse.json(
+        {
+            success: false,
+            message: "Password must contain at least one special character.",
+        },
+        {
+            status: 400,
+        }
+    );
+}
 
         if (password !== confirmPassword) {
             return NextResponse.json(
@@ -224,7 +253,7 @@ export async function POST(req: Request) {
          */
         const now = new Date();
 
-       const trialStartDate = now;
+        const trialStartDate = now;
 
         const trialEndDate =
             getTrialEndDate(trialStartDate);

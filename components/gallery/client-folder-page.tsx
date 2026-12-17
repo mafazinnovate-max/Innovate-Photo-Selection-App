@@ -193,7 +193,7 @@ export default function ClientFolderPage({
         }
       } catch (error) {
         console.error(
-          "Failed to load Picknovate logo:",
+          "Failed to load Picknnovate logo:",
           error,
         );
       }
@@ -477,14 +477,14 @@ export default function ClientFolderPage({
   const visibleImages =
     filteredImages.slice(0, visibleCount);
 
-    const selectedAlbumImages = selectedImages
-  .map((id) => images.find((image) => image.id === id))
-  .filter((image): image is GalleryImage => Boolean(image))
-  .map(({ id, imageUrl, fileName }) => ({
-    id,
-    imageUrl,
-    fileName,
-  }));
+  const selectedAlbumImages = selectedImages
+    .map((id) => images.find((image) => image.id === id))
+    .filter((image): image is GalleryImage => Boolean(image))
+    .map(({ id, imageUrl, fileName }) => ({
+      id,
+      imageUrl,
+      fileName,
+    }));
 
   const getSelectionNumber = (
     imageId: string,
@@ -1659,17 +1659,17 @@ export default function ClientFolderPage({
                 </div>
 
                 <button
-  type="button"
-  onClick={() => setShowAlbumPreview(true)}
-  disabled={selectedAlbumImages.length === 0}
-  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 px-4 py-3.5 text-sm font-semibold text-amber-200 transition hover:border-amber-400/50 hover:bg-amber-400/15 disabled:cursor-not-allowed disabled:opacity-40"
->
-  <BookOpen size={17} />
-  View Selected Photos as Album
-  <span className="text-xs text-amber-200/60">
-    ({selectedAlbumImages.length})
-  </span>
-</button>
+                  type="button"
+                  onClick={() => setShowAlbumPreview(true)}
+                  disabled={selectedAlbumImages.length === 0}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 px-4 py-3.5 text-sm font-semibold text-amber-200 transition hover:border-amber-400/50 hover:bg-amber-400/15 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <BookOpen size={17} />
+                  View Selected Photos as Album
+                  <span className="text-xs text-amber-200/60">
+                    ({selectedAlbumImages.length})
+                  </span>
+                </button>
 
                 {/* Submit Selection */}
                 {hasUnsavedChanges && (
@@ -2329,7 +2329,7 @@ export default function ClientFolderPage({
       </div>
 
       {/* =====================================================
-          PICKNOVATE FOOTER
+          PICKNNOVATE FOOTER
           ===================================================== */}
 
       <div className="border-t border-white/10 bg-black px-5 py-10 sm:py-12">
@@ -2341,7 +2341,7 @@ export default function ClientFolderPage({
           {superAdminLogoUrl && (
             <img
               src={superAdminLogoUrl}
-              alt="Picknovate"
+              alt="Picknnovate"
               width={140}
               height={140}
               loading="eager"
@@ -2351,13 +2351,13 @@ export default function ClientFolderPage({
         </div>
       </div>
 
-            {showAlbumPreview && (
+      {showAlbumPreview && (
         <SelectedAlbumPreview
           images={selectedAlbumImages}
           onClose={() => setShowAlbumPreview(false)}
         />
       )}
-      
+
     </div>
   );
 }

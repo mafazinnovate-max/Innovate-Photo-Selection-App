@@ -12,7 +12,7 @@ export default async function Loading() {
             {superAdmin?.logoUrl && (
                 <img
                     src={superAdmin.logoUrl}
-                    alt="Picknovate"
+                    alt="Picknnovate"
                     width={96}
                     height={96}
                     loading="eager"

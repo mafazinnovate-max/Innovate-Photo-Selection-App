@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Clock3, Loader2, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import PicknovateLoader from "./picknovate-loader";
+import PicknnovateLoader from "./picknnovate-loader";
 import { useRouter } from "next/navigation";
 import { deleteEvent } from "@/actions/delete-event";
 
@@ -310,7 +310,7 @@ export default function EventCard({ event }: any) {
             {/* Navigation Loading */}
             {isNavigating && (
                 <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-                    <PicknovateLoader />
+                    <PicknnovateLoader />
                 </div>
             )}
         </div>
