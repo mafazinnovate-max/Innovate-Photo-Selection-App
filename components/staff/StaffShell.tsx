@@ -305,7 +305,7 @@ export default function StaffShell({
                 <StaffLogout />
             </aside>
 
-            <main className="min-w-0 max-w-[1440px] flex-1 px-4 pb-[calc(100px+env(safe-area-inset-bottom,0px))] pt-5 min-[900px]:px-11 min-[900px]:pb-12 min-[900px]:pt-9">
+            <main className="min-w-0 mx-auto max-w-[1440px] flex-1 px-4 pb-[calc(100px+env(safe-area-inset-bottom,0px))] pt-5 min-[900px]:px-11 min-[900px]:pb-12 min-[900px]:pt-9">
                 <header className="mb-[22px] flex items-end justify-between gap-4">
                     <div>
                         <h1

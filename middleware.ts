@@ -46,11 +46,12 @@ export async function middleware(req: NextRequest) {
     /*
      * Public API routes
      */
-    const publicApiRoutes = [
-        "/api/login",
-        "/api/signup",
-        "/api/public-logo",
-    ];
+   const publicApiRoutes = [
+    "/api/login",
+    "/api/signup",
+    "/api/public-logo",
+    "/api/forgot-password",
+];
 
     const isPublicApi = publicApiRoutes.some((route) =>
         pathname === route || pathname.startsWith(`${route}/`)
@@ -64,11 +65,12 @@ export async function middleware(req: NextRequest) {
      * Public pages
      */
     const publicRoutes = [
-        "/",
-        "/login",
-        "/signup",
-        "/gallery",
-    ];
+    "/",
+    "/login",
+    "/signup",
+    "/gallery",
+    "/forgot-password",
+];
 
     const isPublicPage = publicRoutes.some((route) =>
         route === "/"
@@ -138,7 +140,8 @@ export async function middleware(req: NextRequest) {
             isRouteOrChild(pathname, "/staff/change-password");
 
         const allowedStaffApi =
-            isRouteOrChild(pathname, "/api/staff");
+    isRouteOrChild(pathname, "/api/staff") ||
+    pathname === "/api/logout";
 
         if (!allowedStaffPages && !allowedStaffApi) {
             if (pathname.startsWith("/api/")) {
