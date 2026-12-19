@@ -12,6 +12,7 @@ import BuiltAroundYouSection from "@/components/landingpage/BuiltAroundYouSectio
 import FAQCTASection from "@/components/landingpage/FAQCTASection";
 import Footer from "@/components/landingpage/Footer";
 import PicknnovateIntro from "@/components/landingpage/PicknnovateIntro";
+import { FestiveOffers } from '@/components/festive-offers';
 
 
 const inter = Inter({
@@ -245,6 +246,8 @@ export default async function Home() {
                 </div>
             </section>
 
+            <FestiveOffers ctaHref="#pricing" />   {/* <- new, directly after Pricing */}
+
             {/* Essentials */}
             <EssentialsSection />
 
@@ -255,7 +258,8 @@ export default async function Home() {
 
             {/* Built around you */}
             <BuiltAroundYouSection />
-
+             
+             
 
             {/* FAQ + CTA */}
             <FAQCTASection />
