@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
@@ -21,7 +22,8 @@ async function getSession(req: NextRequest) {
 
         if (
             payload.role !== "superadmin" &&
-            payload.role !== "admin"
+            payload.role !== "admin" &&
+            payload.role !== "staff"
         ) {
             return null;
         }
@@ -34,16 +36,22 @@ async function getSession(req: NextRequest) {
     }
 }
 
+function isRouteOrChild(pathname: string, route: string) {
+    return pathname === route || pathname.startsWith(`${route}/`);
+}
+
 export async function middleware(req: NextRequest) {
     const pathname = req.nextUrl.pathname;
 
     /*
      * Public API routes
      */
-    const publicApiRoutes = [
-        "/api/login",
-        "/api/signup",
-    ];
+   const publicApiRoutes = [
+    "/api/login",
+    "/api/signup",
+    "/api/public-logo",
+    "/api/forgot-password",
+];
 
     const isPublicApi = publicApiRoutes.some((route) =>
         pathname === route || pathname.startsWith(`${route}/`)
@@ -57,11 +65,12 @@ export async function middleware(req: NextRequest) {
      * Public pages
      */
     const publicRoutes = [
-        "/",
-        "/login",
-        "/signup",
-        "/gallery",
-    ];
+    "/",
+    "/login",
+    "/signup",
+    "/gallery",
+    "/forgot-password",
+];
 
     const isPublicPage = publicRoutes.some((route) =>
         route === "/"
@@ -70,8 +79,7 @@ export async function middleware(req: NextRequest) {
     );
 
     /*
-     * If an authenticated user opens Login or Signup,
-     * redirect them to their dashboard.
+     * Redirect authenticated users from Login or Signup
      */
     if (pathname === "/login" || pathname === "/signup") {
         const session = await getSession(req);
@@ -85,6 +93,12 @@ export async function middleware(req: NextRequest) {
         if (session?.role === "superadmin") {
             return NextResponse.redirect(
                 new URL("/super-admin/dashboard", req.url)
+            );
+        }
+
+        if (pathname === "/login" && session?.role === "staff") {
+            return NextResponse.redirect(
+                new URL("/staff/dashboard", req.url)
             );
         }
     }
@@ -114,6 +128,38 @@ export async function middleware(req: NextRequest) {
         return NextResponse.redirect(
             new URL("/login", req.url)
         );
+    }
+
+    /*
+     * Staff area
+     * Staff cannot access admin pages, including the admin /staff page.
+     */
+    if (session.role === "staff") {
+        const allowedStaffPages =
+            isRouteOrChild(pathname, "/staff/dashboard") ||
+            isRouteOrChild(pathname, "/staff/change-password");
+
+        const allowedStaffApi =
+    isRouteOrChild(pathname, "/api/staff") ||
+    pathname === "/api/logout";
+
+        if (!allowedStaffPages && !allowedStaffApi) {
+            if (pathname.startsWith("/api/")) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: "Forbidden",
+                    },
+                    {
+                        status: 403,
+                    }
+                );
+            }
+
+            return NextResponse.redirect(
+                new URL("/staff/dashboard", req.url)
+            );
+        }
     }
 
     /*
