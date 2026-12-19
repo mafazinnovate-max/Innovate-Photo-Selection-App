@@ -7,8 +7,9 @@ import {
 import { prisma } from "@/lib/prisma";
 
 export type AuthSession = {
-    role: "superadmin" | "admin";
+    role: "superadmin" | "admin" | "staff";
     adminId?: string;
+    staffId?: string;
     studioId?: string;
 };
 
@@ -72,8 +73,8 @@ export async function verifyAuthToken(
         );
 
         /*
-         * Now verify the JWT using the secret belonging
-         * to that specific Admin/SuperAdmin.
+         * Verify the JWT using the secret belonging
+         * to that specific Admin/SuperAdmin/Staff account.
          */
         const { payload } = await jwtVerify(
             token,
@@ -82,7 +83,8 @@ export async function verifyAuthToken(
 
         if (
             payload.role !== "superadmin" &&
-            payload.role !== "admin"
+            payload.role !== "admin" &&
+            payload.role !== "staff"
         ) {
             return null;
         }
@@ -120,6 +122,27 @@ export async function verifyAuthToken(
             }
         }
 
+        if (payload.role === "staff") {
+            if (
+                typeof payload.staffId !== "string" ||
+                typeof payload.studioId !== "string" ||
+                authSecret.staffId !==
+                    payload.staffId
+            ) {
+                return null;
+            }
+
+            return {
+                role: "staff",
+                staffId: payload.staffId,
+                studioId: payload.studioId,
+            };
+        }
+
+        /*
+         * Keep the existing Admin/SuperAdmin return
+         * structure unchanged.
+         */
         return {
             role: payload.role,
             adminId:
