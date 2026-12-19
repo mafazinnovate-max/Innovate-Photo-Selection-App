@@ -22,17 +22,17 @@ function readCommonHolidays(value: unknown): {
 
     const weekdays = Array.isArray(data.weekdays)
         ? data.weekdays.filter(
-              (day): day is number =>
-                  Number.isInteger(day) && day >= 0 && day <= 6,
-          )
+            (day): day is number =>
+                Number.isInteger(day) && day >= 0 && day <= 6,
+        )
         : [];
 
     const dates = Array.isArray(data.dates)
         ? data.dates.filter(
-              (date): date is string =>
-                  typeof date === "string" &&
-                  /^\d{4}-\d{2}-\d{2}$/.test(date),
-          )
+            (date): date is string =>
+                typeof date === "string" &&
+                /^\d{4}-\d{2}-\d{2}$/.test(date),
+        )
         : [];
 
     return {
@@ -171,7 +171,7 @@ export default async function AttendancePage() {
                     href="/staff"
                     className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-zinc-200"
                 >
-                    Staff Page
+                    Add / Edit Staff
                 </Link>
             </div>
 
