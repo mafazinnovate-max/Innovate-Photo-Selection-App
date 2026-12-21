@@ -16,6 +16,8 @@ export const completeCategory = async ({
     const folder = await prisma.folder.findFirst({
       where: {
         id: folderId,
+        // E-Album folders are not selection categories
+        type: { not: "album" },
         event: {
           shareId,
         },

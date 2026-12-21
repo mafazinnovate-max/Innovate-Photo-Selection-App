@@ -7,8 +7,12 @@ import { revalidatePath } from "next/cache";
 import { verifyAuthToken } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-// Each album gets its own hidden folder for uploaded spreads
-export async function createAlbumFolder(eventId: string, albumId: string) {
+// New albums get their folder when they are created. This only repairs
+// albums that were created before that change and have no folder yet.
+export async function createAlbumFolder(
+  eventId: string,
+  albumId: string,
+) {
   const token = (await cookies()).get("auth-token")?.value;
   const session = token ? await verifyAuthToken(token) : null;
 
@@ -38,7 +42,7 @@ export async function createAlbumFolder(eventId: string, albumId: string) {
 
   if (!existing) {
     await prisma.folder.create({
-      data: { eventId, type: "album", name: albumId },
+      data: { eventId, type: "album", name: albumId, parentId: null },
     });
   }
 

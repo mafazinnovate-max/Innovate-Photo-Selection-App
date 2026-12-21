@@ -141,6 +141,7 @@ model Studio {
   description          String?
   internalNotes        String?
   isActive             Boolean  @default(true)
+  themeId              String   @default("classic-dark")
 
   admins           Admin[]
   events           Event[]
@@ -604,19 +605,18 @@ model Payslip {
   @@index([staffId, status, month])
 }
 
-
 model PasswordResetOtp {
-  id                 String   @id @default(cuid())
-  accountType        String
-  accountId          String
-  otpHash            String
-  expiresAt          DateTime
-  attempts           Int      @default(0)
-  verifiedAt         DateTime?
-  resetTokenHash     String?
+  id                  String    @id @default(cuid())
+  accountType         String
+  accountId           String
+  otpHash             String
+  expiresAt           DateTime
+  attempts            Int       @default(0)
+  verifiedAt          DateTime?
+  resetTokenHash      String?
   resetTokenExpiresAt DateTime?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   @@unique([accountType, accountId])
   @@index([expiresAt])
@@ -630,6 +630,9 @@ model Album {
   sheetWidthIn      Int       @default(36)
   sheetHeightIn     Int       @default(12)
   coverImageId      String?
+  spreadOrder       String[]  @default([])
+  musicKey          String?
+  musicName         String?
   draftVersion      Int       @default(1)
   publishedSnapshot Json?
   publishedAt       DateTime?

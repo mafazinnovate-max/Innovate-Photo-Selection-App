@@ -85,6 +85,7 @@ export default async function FolderDetailPage({
       folders: {
         where: {
           deletedAt: null,
+          type: { not: "album" },
         },
         select: {
           id: true,
@@ -109,6 +110,7 @@ export default async function FolderDetailPage({
       id: folderId,
       eventId: event.id,
       deletedAt: null,
+      type: { not: "album" },
     },
     include: {
       images: true,

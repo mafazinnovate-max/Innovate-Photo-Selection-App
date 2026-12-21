@@ -1,42 +1,37 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { verifyAuthToken } from "@/lib/auth";
+import { requireStudioId } from "@/lib/album-auth";
+import { FORMAT_SIZES } from "@/lib/album-layout";
+import { readMusic } from "@/lib/album-draft";
+import { parseSnapshot } from "@/lib/album-share";
+import { deleteStoredObjects } from "@/lib/album-storage";
 import { prisma } from "@/lib/prisma";
 
-const SIZES = ["36x12", "30x12", "24x12"] as const;
+const SIZES = FORMAT_SIZES;
 const Id = z.string().min(1);
 const Title = z.string().trim().min(1).max(60);
 
-// Server actions can be called directly, so every action checks the login
-async function requireStudioId() {
-  const token = (await cookies()).get("auth-token")?.value;
-  const session = token ? await verifyAuthToken(token) : null;
-
-  if (!session || session.role !== "admin" || !session.studioId) {
-    redirect("/login");
-  }
-
-  const studio = await prisma.studio.findFirst({
-    where: { id: session.studioId, isActive: true },
-    select: { id: true },
+// A title must be unique within its event (every album sits directly under
+// the event)
+async function titleTaken(
+  eventId: string,
+  title: string,
+  exceptId?: string,
+) {
+  const folders = await prisma.folder.findMany({
+    where: { eventId, type: "album", deletedAt: null },
+    select: { name: true },
   });
 
-  if (!studio) redirect("/login");
-
-  return studio.id;
-}
-
-async function titleTaken(eventId: string, title: string, exceptId?: string) {
   const album = await prisma.album.findFirst({
     where: {
       eventId,
+      id: { in: folders.map((folder) => folder.name), ...(exceptId ? { not: exceptId } : {}) },
       title: { equals: title, mode: "insensitive" },
-      ...(exceptId ? { id: { not: exceptId } } : {}),
     },
     select: { id: true },
   });
@@ -68,14 +63,28 @@ export async function createAlbum(eventId: string, formData: FormData) {
 
   const [sheetWidthIn, sheetHeightIn] = size.data.split("x").map(Number);
 
-  await prisma.album.create({
-    data: {
-      eventId: event.id,
-      title: title.data,
-      sheetWidthIn,
-      sheetHeightIn,
-      sortOrder: (last._max.sortOrder ?? -1) + 1,
-    },
+  // The album and its hidden upload folder are created together, so an album
+  // can never exist without a folder
+  await prisma.$transaction(async (tx) => {
+    const album = await tx.album.create({
+      data: {
+        eventId: event.id,
+        title: title.data,
+        sheetWidthIn,
+        sheetHeightIn,
+        sortOrder: (last._max.sortOrder ?? -1) + 1,
+      },
+      select: { id: true },
+    });
+
+    await tx.folder.create({
+      data: {
+        eventId: event.id,
+        type: "album",
+        name: album.id,
+        parentId: null,
+      },
+    });
   });
 
   revalidatePath(`/album/${eventId}`);
@@ -112,20 +121,77 @@ export async function renameAlbum(
   redirect(`/album/${eventId}`); // clears any old error message
 }
 
+
 export async function deleteAlbum(eventId: string, albumId: string) {
   const studioId = await requireStudioId();
-  if (!Id.safeParse(albumId).success) return;
 
-  // Drafts only: a published album may have a link that customers use.
-  // Removes the album and its page records. Photos are not touched.
-  await prisma.album.deleteMany({
+  if (
+    !Id.safeParse(eventId).success ||
+    !Id.safeParse(albumId).success
+  ) {
+    return;
+  }
+
+  // Read the music files first, the album row is gone after the delete.
+  // A live album can be deleted too: its customer link stops working.
+  const draft = await prisma.album.findFirst({
     where: {
       id: albumId,
       eventId,
-      publishedAt: null,
       event: { studioId, deletedAt: null },
     },
+    select: { publishedSnapshot: true },
   });
+  const music = draft ? await readMusic(albumId) : null;
+
+  const deleted = await prisma.$transaction(async (tx) => {
+    // Delete only an album belonging to this studio.
+    const removed = await tx.album.deleteMany({
+      where: {
+        id: albumId,
+        eventId,
+        event: { studioId, deletedAt: null },
+      },
+    });
+
+    // Do nothing if the album is missing.
+    if (removed.count === 0) return false;
+
+    // Find the album's hidden upload folder.
+    const folder = await tx.folder.findFirst({
+      where: {
+        eventId,
+        type: "album",
+        name: albumId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+
+    // Retire the folder without deleting its images.
+    if (folder) {
+      // Release duplicate hashes so these photos can be uploaded again.
+      await tx.image.updateMany({
+        where: { folderId: folder.id },
+        data: { fileHash: null },
+      });
+
+      await tx.folder.update({
+        where: { id: folder.id },
+        data: { deletedAt: new Date() },
+      });
+    }
+
+    return true;
+  });
+
+  // Photos are kept, but the music belongs to this album alone
+  if (deleted && draft) {
+    await deleteStoredObjects([
+      music?.musicKey,
+      parseSnapshot(draft.publishedSnapshot)?.musicKey,
+    ]);
+  }
 
   revalidatePath(`/album/${eventId}`);
 }
