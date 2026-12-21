@@ -202,8 +202,25 @@ function getAttendanceSummary(
 const calendarInputClass =
     "min-w-0 max-w-full w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-sm font-medium text-zinc-900 outline-none [color-scheme:light] focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20";
 
+const searchInputClass = `${calendarInputClass} placeholder:text-zinc-400`;
+
 const STAFF_HISTORY_PER_PAGE = 8;
 const RECORDS_PER_PAGE = 8;
+
+/* ------------------------------------------------------------------ */
+/* Search                                                              */
+/* ------------------------------------------------------------------ */
+
+// Case-insensitive partial match on staff name or employee ID.
+// `query` must already be trimmed and lower-cased.
+function matchesStaffSearch(member: StaffHistory, query: string) {
+    if (!query) return true;
+
+    return (
+        member.fullName.toLowerCase().includes(query) ||
+        member.employeeId.toLowerCase().includes(query)
+    );
+}
 
 /* ------------------------------------------------------------------ */
 /* Pagination                                                          */
@@ -325,6 +342,10 @@ export default function AdminAttendanceHistory() {
     const [selectedDate, setSelectedDate] = useState(getCurrentISTDate);
     const [activeView, setActiveView] = useState<"staff" | "date">("staff");
 
+    // Search queries (one per tab so each tab keeps its own search)
+    const [staffSearch, setStaffSearch] = useState("");
+    const [dateSearch, setDateSearch] = useState("");
+
     const [staff, setStaff] = useState<StaffHistory[]>([]);
     const [expandedStaffId, setExpandedStaffId] = useState<string | null>(null);
 
@@ -434,7 +455,20 @@ export default function AdminAttendanceHistory() {
             );
     }, [staff]);
 
-    const totalRecords = sortedStaff.reduce(
+    // Normalised search queries (trimmed + lower-cased)
+    const normalizedStaffSearch = staffSearch.trim().toLowerCase();
+    const normalizedDateSearch = dateSearch.trim().toLowerCase();
+
+    // Staff-wise view: staff list after applying the search
+    const filteredStaff = useMemo(
+        () =>
+            sortedStaff.filter((member) =>
+                matchesStaffSearch(member, normalizedStaffSearch),
+            ),
+        [sortedStaff, normalizedStaffSearch],
+    );
+
+    const totalRecords = filteredStaff.reduce(
         (total, member) => total + member.attendanceRecords.length,
         0,
     );
@@ -447,6 +481,7 @@ export default function AdminAttendanceHistory() {
         return record ? [{ member, record }] : [];
     });
 
+    // Summary cards always show the full day's counts (not affected by search)
     const presentStaff = recordsForSelectedDate.filter(
         (item) => item.record.status === "PRESENT",
     );
@@ -460,22 +495,40 @@ export default function AdminAttendanceHistory() {
         (item) => item.record.status === "HALF_DAY",
     );
 
-    const holidayStaff = recordsForSelectedDate.filter(
+    // Date-wise view: records after applying the search (used for the lists)
+    const filteredDateRecords = recordsForSelectedDate.filter((item) =>
+        matchesStaffSearch(item.member, normalizedDateSearch),
+    );
+
+    const filteredPresentStaff = filteredDateRecords.filter(
+        (item) => item.record.status === "PRESENT",
+    );
+
+    const filteredAbsentStaff = filteredDateRecords.filter(
+        (item) =>
+            item.record.status === "ABSENT" || item.record.status === "LEAVE",
+    );
+
+    const filteredHalfDayStaff = filteredDateRecords.filter(
+        (item) => item.record.status === "HALF_DAY",
+    );
+
+    const filteredHolidayStaff = filteredDateRecords.filter(
         (item) => item.record.status === "HOLIDAY",
     );
 
     // Date-wise: order by group first, then slice, so groups stay consistent across pages.
     const orderedDateRecords = [
-        ...presentStaff,
-        ...absentStaff,
-        ...halfDayStaff,
-        ...holidayStaff,
+        ...filteredPresentStaff,
+        ...filteredAbsentStaff,
+        ...filteredHalfDayStaff,
+        ...filteredHolidayStaff,
     ];
 
     // Pagination for both attendance history views
     const totalItems =
         activeView === "staff"
-            ? sortedStaff.length
+            ? filteredStaff.length
             : orderedDateRecords.length;
 
     const totalPages = Math.max(
@@ -487,7 +540,7 @@ export default function AdminAttendanceHistory() {
 
     const startIndex = (safePage - 1) * STAFF_HISTORY_PER_PAGE;
 
-    const paginatedStaff = sortedStaff.slice(
+    const paginatedStaff = filteredStaff.slice(
         startIndex,
         startIndex + STAFF_HISTORY_PER_PAGE,
     );
@@ -499,15 +552,17 @@ export default function AdminAttendanceHistory() {
 
     // True totals (across all pages) for the group badges
     const groupTotals: Record<string, number> = {
-        PRESENT: presentStaff.length,
-        ABSENT: absentStaff.length,
-        HALF_DAY: halfDayStaff.length,
-        HOLIDAY: holidayStaff.length,
+        PRESENT: filteredPresentStaff.length,
+        ABSENT: filteredAbsentStaff.length,
+        HALF_DAY: filteredHalfDayStaff.length,
+        HOLIDAY: filteredHolidayStaff.length,
     };
 
     // A group is shown when it has members on the current page, or when it is
     // completely empty (so "No staff in this category." still appears).
     // Groups that have staff, but only on other pages, are hidden on this page.
+    // While a search is active, completely empty groups are hidden to keep
+    // the results clean.
     const dateGroups = (
         [
             {
@@ -542,7 +597,9 @@ export default function AdminAttendanceHistory() {
             },
         ] as const
     ).filter(
-        (group) => group.members.length > 0 || groupTotals[group.status] === 0,
+        (group) =>
+            group.members.length > 0 ||
+            (groupTotals[group.status] === 0 && !normalizedDateSearch),
     );
 
     function handleMonthChange(value: string) {
@@ -556,6 +613,16 @@ export default function AdminAttendanceHistory() {
         if (!value) return;
 
         setSelectedDate(value);
+        setCurrentPage(1);
+    }
+
+    function handleStaffSearchChange(value: string) {
+        setStaffSearch(value);
+        setCurrentPage(1);
+    }
+
+    function handleDateSearchChange(value: string) {
+        setDateSearch(value);
         setCurrentPage(1);
     }
 
@@ -646,6 +713,30 @@ export default function AdminAttendanceHistory() {
                 </div>
             )}
 
+            {/* Staff-wise Search */}
+            {activeView === "staff" && (
+                <div className="min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 sm:p-6">
+                    <label
+                        htmlFor="attendance-history-staff-search"
+                        className="mb-2 block text-xs font-medium text-zinc-400"
+                    >
+                        Search Staff
+                    </label>
+
+                    <input
+                        id="attendance-history-staff-search"
+                        type="search"
+                        value={staffSearch}
+                        autoComplete="off"
+                        placeholder="Search by name or employee ID"
+                        onChange={(event) =>
+                            handleStaffSearchChange(event.target.value)
+                        }
+                        className={`${searchInputClass} sm:max-w-md`}
+                    />
+                </div>
+            )}
+
             {/* Loading and Error */}
             {loading ? (
                 <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 py-12 text-center text-sm text-zinc-400 sm:py-16">
@@ -667,7 +758,10 @@ export default function AdminAttendanceHistory() {
                                     </p>
 
                                     <p className="mt-1 text-xs text-zinc-500">
-                                        {sortedStaff.length} staff members
+                                        {normalizedStaffSearch
+                                            ? `${filteredStaff.length} of ${sortedStaff.length}`
+                                            : sortedStaff.length}{" "}
+                                        staff members
                                     </p>
                                 </div>
 
@@ -680,6 +774,16 @@ export default function AdminAttendanceHistory() {
                                 <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 py-12 text-center sm:py-16">
                                     <p className="font-medium text-zinc-300">
                                         No staff members found.
+                                    </p>
+                                </div>
+                            ) : filteredStaff.length === 0 ? (
+                                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 py-12 text-center sm:py-16">
+                                    <p className="font-medium text-zinc-300">
+                                        No staff match your search.
+                                    </p>
+
+                                    <p className="mt-2 break-words text-xs text-zinc-500">
+                                        Try a different name or employee ID.
                                     </p>
                                 </div>
                             ) : (
@@ -1036,6 +1140,30 @@ export default function AdminAttendanceHistory() {
                                 <p className="mt-3 text-sm text-zinc-400">
                                     {formatDate(selectedDate)}
                                 </p>
+
+                                {/* Date-wise Search */}
+                                <div className="mt-4 min-w-0 border-t border-zinc-800 pt-4">
+                                    <label
+                                        htmlFor="attendance-history-date-search"
+                                        className="mb-2 block text-xs font-medium text-zinc-400"
+                                    >
+                                        Search Staff
+                                    </label>
+
+                                    <input
+                                        id="attendance-history-date-search"
+                                        type="search"
+                                        value={dateSearch}
+                                        autoComplete="off"
+                                        placeholder="Search by name or employee ID"
+                                        onChange={(event) =>
+                                            handleDateSearchChange(
+                                                event.target.value,
+                                            )
+                                        }
+                                        className={`${searchInputClass} sm:max-w-md`}
+                                    />
+                                </div>
                             </div>
 
                             {/* Summary Counts: three compact columns on every screen size */}
@@ -1080,6 +1208,17 @@ export default function AdminAttendanceHistory() {
                                     <p className="mt-2 text-xs text-zinc-500">
                                         No attendance records or approved leaves
                                         for this date.
+                                    </p>
+                                </div>
+                            ) : filteredDateRecords.length === 0 ? (
+                                <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 px-4 py-10 text-center sm:py-12">
+                                    <p className="font-medium text-zinc-300">
+                                        No staff match your search.
+                                    </p>
+
+                                    <p className="mt-2 break-words text-xs text-zinc-500">
+                                        Try a different name or employee ID for
+                                        this date.
                                     </p>
                                 </div>
                             ) : (
