@@ -447,6 +447,7 @@ model Staff {
   attendanceRecords AttendanceRecord[]
   leaveRequests     LeaveRequest[]
   payrollRecords    MonthlyPayroll[]
+  salaryHistory     StaffSalaryHistory[]
   payslips          Payslip[]
   assignedTasks     StaffTask[]
 
@@ -575,6 +576,23 @@ model MonthlyPayroll {
 
   @@unique([staffId, month])
   @@index([staffId, month])
+}
+
+model StaffSalaryHistory {
+  id                String     @id @default(cuid())
+  staffId           String
+  effectiveFromMonth DateTime  @db.Date
+
+  salary            Decimal?   @db.Decimal(12, 2)
+  salaryType        SalaryType
+
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, effectiveFromMonth])
+  @@index([staffId, effectiveFromMonth])
 }
 
 model Payslip {
