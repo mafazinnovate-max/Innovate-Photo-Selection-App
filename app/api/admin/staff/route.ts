@@ -216,6 +216,23 @@ export async function POST(request: Request) {
                     },
                 });
 
+                const joiningMonth = new Date(
+    Date.UTC(
+        parsedJoiningDate.getUTCFullYear(),
+        parsedJoiningDate.getUTCMonth(),
+        1,
+    ),
+);
+
+await tx.staffSalaryHistory.create({
+    data: {
+        staffId: createdStaff.id,
+        effectiveFromMonth: joiningMonth,
+        salary,
+        salaryType,
+    },
+});
+
                 // Create a separate authentication secret for this staff account.
                 await tx.authSecret.create({
                     data: {
