@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { ownedAlbum, requireStudioId } from "@/lib/album-auth";
 import { readMusic, writeLook, writeMusic, writeSpreads } from "@/lib/album-draft";
-import { FORMAT_SIZES, MAX_TEXTS, normalizeLayout } from "@/lib/album-layout";
+import { MAX_TEXTS, isValidSheetSize, normalizeLayout } from "@/lib/album-layout";
 import { normalizeLook } from "@/lib/album-look";
 import { MUSIC_MAX_BYTES, MUSIC_TYPES } from "@/lib/album-music";
 import { parseSnapshot } from "@/lib/album-share";
@@ -36,7 +36,7 @@ const Item = z.object({
   texts: z.array(z.unknown()).max(MAX_TEXTS).optional(),
 });
 const Draft = z.object({
-  size: z.enum(FORMAT_SIZES),
+  size: z.string().refine(isValidSheetSize),
   items: z.array(Item).max(1000),
   // Cover and background. Left out by editors that did not load them, so a
   // save never wipes what is stored.

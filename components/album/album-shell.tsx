@@ -54,7 +54,7 @@ export default function AlbumShell({
 
         <header className="mt-2 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">{title}</h1>
+            <h1 className="break-words text-3xl font-extrabold tracking-tight sm:text-5xl">{title}</h1>
             {subtitle && <p className="mt-3 text-base text-zinc-400">{subtitle}</p>}
             {pills.length > 0 && (
               <ul className="mt-4 flex flex-wrap gap-2">

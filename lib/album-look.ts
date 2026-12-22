@@ -28,6 +28,7 @@ export type AlbumCover = {
 // The back cover. imageId null = the same photo as the front cover.
 export type AlbumBackCover = {
   imageId: string | null;
+  coverOnly: boolean; // true = the photo is not also a page
   layout: SpreadLayout;
 };
 
@@ -76,7 +77,7 @@ export type AlbumLook = {
 
 export const DEFAULT_LOOK: AlbumLook = {
   cover: { imageId: null, coverOnly: false, layout: DEFAULT_LAYOUT },
-  backCover: { imageId: null, layout: DEFAULT_LAYOUT },
+  backCover: { imageId: null, coverOnly: false, layout: DEFAULT_LAYOUT },
   intro: DEFAULT_INTRO,
   background: {
     mode: "glow",
@@ -147,6 +148,7 @@ export function normalizeLook(value: unknown): AlbumLook {
   return {
     backCover: {
       imageId: typeof back.imageId === "string" && back.imageId ? back.imageId : null,
+      coverOnly: back.coverOnly === true,
       layout: normalizeLayout(back.layout),
     },
     intro: normalizeIntro(d.intro),

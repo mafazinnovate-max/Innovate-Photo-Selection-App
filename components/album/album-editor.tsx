@@ -7,11 +7,13 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Check,
   ChevronLeft,
   ChevronRight,
   Eye,
   Image as ImageIcon,
   LayoutTemplate,
+  ListChecks,
   Loader2,
   Minus,
   Palette,
@@ -23,10 +25,13 @@ import {
   Search,
   Trash2,
   Undo2,
+  X,
 } from "lucide-react";
+import { toast } from "react-toastify";
 
 import { saveAlbumDraft } from "@/actions/album-editor";
-import { deleteImage } from "@/actions/delete-image";
+import { deleteImages } from "@/actions/delete-images";
+import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import AlbumViewer from "@/components/album/album-viewer";
 import { ui } from "@/components/album/album-ui";
 import { viewerLookFromDraft } from "@/lib/album-viewer-props";
@@ -34,6 +39,10 @@ import {
   DEFAULT_LAYOUT,
   FONTS_HREF,
   FORMATS,
+  MAX_SHEET_IN,
+  MIN_SHEET_IN,
+  isValidSheetSize,
+  sheetSizeFromPhoto,
   MAX_ZOOM,
   MIN_ZOOM,
   clampLayout,
@@ -223,7 +232,7 @@ function Canvas({
       aria-label="Page canvas. Drag the photo to move it. Arrow keys move it, plus and minus zoom."
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
-      className="relative w-full touch-none select-none overflow-hidden rounded-xl bg-zinc-800 shadow-[0_25px_60px_rgba(0,0,0,0.6)] outline-none ring-1 ring-white/10 focus-visible:ring-2 focus-visible:ring-white"
+      className="relative w-full touch-none select-none overflow-hidden rounded-none bg-zinc-800 shadow-[0_25px_60px_rgba(0,0,0,0.6)] outline-none ring-1 ring-white/10 focus-visible:ring-2 focus-visible:ring-white"
       style={{
         aspectRatio: ratio,
         containerType: "size",
@@ -331,12 +340,18 @@ export default function AlbumEditor({
   const [pageId, setPageId] = useState<string | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "attention">("all");
   const [gridPage, setGridPage] = useState(0);
+  const [customW, setCustomW] = useState(() => sheetSize.split("x")[0] ?? "");
+  const [customH, setCustomH] = useState(() => sheetSize.split("x")[1] ?? "");
+  // Multi-select delete: pick spreads in the grid, then confirm in a dialog
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Every change goes through here, so undo and redo see it. Changes with the
   // same tag in quick succession (one drag, one slider move) are one step.
@@ -386,8 +401,10 @@ export default function AlbumEditor({
   // A photo used only as the cover is not also a page (the server applies the
   // same rule, unless it is the only photo)
   const coverImage = spreads.find((s) => s.id === doc.look.cover.imageId) ?? null;
-  const hiddenId = coverImage && doc.look.cover.coverOnly ? coverImage.id : null;
-  const filtered = ordered.filter((s) => s.id !== hiddenId);
+  const hiddenIds = new Set(
+    [doc.look.cover, doc.look.backCover].flatMap((c) => (c.coverOnly && c.imageId ? [c.imageId] : [])),
+  );
+  const filtered = ordered.filter((s) => !hiddenIds.has(s.id));
   const shown = filtered.length > 0 ? filtered : ordered;
 
   const sendLook = savedLook !== undefined || JSON.stringify(doc.look) !== JSON.stringify(DEFAULT_LOOK);
@@ -470,24 +487,45 @@ export default function AlbumEditor({
     });
   }
 
-  async function remove() {
-    if (!current) return;
+  // Selected ids that still exist (a refresh can drop deleted photos)
+  const selectedIds = spreads.filter((s) => selected.has(s.id)).map((s) => s.id);
 
-    const name = current.fileName ?? `page ${index + 1}`;
-    if (!window.confirm(`Delete ${name}? The photo is removed for good.`)) return;
+  function toggleSelected(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
-    setBusyId(current.id);
-    const result = await deleteImage(current.id);
-    setBusyId(null);
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected(new Set());
+  }
+
+  // Opens the warning dialog. Nothing is deleted until the person confirms.
+  function askDelete(ids: string[]) {
+    if (ids.length > 0) setConfirmIds(ids);
+  }
+
+  async function confirmDelete() {
+    if (!confirmIds || deleting) return;
+
+    const ids = confirmIds;
+    setDeleting(true);
+    const result = await deleteImages(ids);
+    setDeleting(false);
+    setConfirmIds(null);
 
     if (result.success) {
-      setMessage({ text: "Photo deleted.", error: false });
+      toast.success(ids.length === 1 ? "Photo deleted." : `${ids.length} photos deleted.`);
+      stopSelecting();
       router.refresh();
     } else {
-      setMessage({
-        text: "Could not delete this photo. If it is in the live album, unpublish it first.",
-        error: true,
-      });
+      toast.error(
+        "Could not delete the photos. If any of them are in the live album, unpublish it first.",
+      );
     }
   }
 
@@ -617,6 +655,20 @@ export default function AlbumEditor({
         </label>
       )}
 
+      {coverImage && (
+        <label className="mt-3 flex cursor-pointer items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={doc.look.cover.layout.fit === "fit"}
+            onChange={(e) =>
+              setLook((l) => ({ ...l, cover: { ...l.cover, layout: { ...l.cover.layout, fit: e.target.checked ? "fit" : "fill", zoom: 1, x: 0, y: 0 } } }), "cover")
+            }
+            className="h-4 w-4 accent-white"
+          />
+          Show the whole photo without cropping
+        </label>
+      )}
+
       <p className="mt-4 text-xs leading-relaxed text-zinc-500">
         Pan and zoom the cover on the canvas. Choose a different photo for the end of the album in the End cover tab.
       </p>
@@ -630,7 +682,7 @@ export default function AlbumEditor({
         <Tile
           selected={!doc.look.backCover.imageId}
           label="Same as the opening cover"
-          onClick={() => setLook((l) => ({ ...l, backCover: { ...l.backCover, imageId: null } }), "back")}
+          onClick={() => setLook((l) => ({ ...l, backCover: { ...l.backCover, imageId: null, coverOnly: false } }), "back")}
         >
           <span className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(coverUrl)})` }} />
           <span className="absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1 text-[11px]">Same as front</span>
@@ -646,6 +698,31 @@ export default function AlbumEditor({
           </Tile>
         ))}
       </div>
+
+      {backImage && (
+        <label className="mt-4 flex cursor-pointer items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={doc.look.backCover.coverOnly}
+            onChange={(e) => setLook((l) => ({ ...l, backCover: { ...l.backCover, coverOnly: e.target.checked } }), "back")}
+            className="h-4 w-4 accent-white"
+          />
+          Use only as the end cover (hidden from inside pages)
+        </label>
+      )}
+      {backImage && (
+        <label className="mt-3 flex cursor-pointer items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={doc.look.backCover.layout.fit === "fit"}
+            onChange={(e) =>
+              setLook((l) => ({ ...l, backCover: { ...l.backCover, layout: { ...l.backCover.layout, fit: e.target.checked ? "fit" : "fill", zoom: 1, x: 0, y: 0 } } }), "back")
+            }
+            className="h-4 w-4 accent-white"
+          />
+          Show the whole photo without cropping
+        </label>
+      )}
 
       <p className="mt-4 text-xs leading-relaxed text-zinc-500">
         This is the last page customers see. Pan and zoom it on the canvas.
@@ -739,6 +816,75 @@ export default function AlbumEditor({
     </>
   );
 
+  // Custom size: type the whole spread in inches (a 9 x 12 in page is 18 x 12)
+  // Keep the custom boxes in step with the real size (preset, undo, redo)
+  useEffect(() => {
+    const [w, h] = doc.size.split("x");
+    setCustomW(w ?? "");
+    setCustomH(h ?? "");
+  }, [doc.size]);
+
+  const customValid = isValidSheetSize(`${customW}x${customH}`);
+  const customChanged = `${customW}x${customH}` !== doc.size;
+  // Auto size: an opt-in that shapes the sheet like the first uploaded spread
+  const insidePhotos = ordered
+    .filter((s) => s.url && s.id !== doc.look.cover.imageId && s.id !== doc.look.backCover.imageId)
+    .slice(0, 3);
+  const insideKey = JSON.stringify(insidePhotos.map((s) => s.url));
+  const firstId = insidePhotos[0]?.id;
+  const [autoSize, setAutoSize] = useState(false);
+  const [photo, setPhoto] = useState<{ id: string; size: string } | null>(null);
+
+  useEffect(() => {
+    try {
+      setAutoSize(localStorage.getItem("album-auto-size") === "1");
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (!firstId) return;
+    let live = true;
+    const load = (url: string) =>
+      new Promise<[number, number] | null>((done) => {
+        const image = new window.Image();
+        image.onload = () => done([image.naturalWidth, image.naturalHeight]);
+        image.onerror = () => done(null);
+        image.src = url;
+      });
+    Promise.all((JSON.parse(insideKey) as string[]).map(load)).then((found) => {
+      // A single cover-shaped page is narrower than a spread, so take the widest
+      const widest = found.flatMap((f) => (f ? [f] : [])).sort((a, b) => b[0] / b[1] - a[0] / a[1])[0];
+      const size = widest && sheetSizeFromPhoto(widest[0], widest[1], sheetHeight);
+      if (live && size) setPhoto({ id: firstId, size });
+    });
+    return () => {
+      live = false;
+    };
+  }, [firstId, insideKey, sheetHeight]);
+
+  // Applies once per first photo, so a size picked by hand afterwards stays
+  useEffect(() => {
+    if (!autoSize || !photo || photo.id !== firstId) return;
+    try {
+      const key = `album-auto-size:${photo.id}`;
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, "1");
+    } catch {}
+    if (photo.size !== doc.size) update((d) => ({ ...d, size: photo.size }), "size");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSize, photo, firstId]);
+
+  const toggleAutoSize = (on: boolean) => {
+    setAutoSize(on);
+    try {
+      localStorage.setItem("album-auto-size", on ? "1" : "0");
+      if (on && firstId) localStorage.removeItem(`album-auto-size:${firstId}`);
+    } catch {}
+  };
+
+  const sizeInput =
+    "h-10 w-full rounded-xl border border-white/10 bg-[#0c0c0e] px-3 text-center text-sm text-white outline-none focus:border-white/40";
+
   const formatPanel = (
     <>
       <Heading>Sheet size</Heading>
@@ -756,6 +902,54 @@ export default function AlbumEditor({
           </button>
         ))}
       </div>
+
+      <Heading>Match my photos</Heading>
+      <label className="flex min-h-11 items-center gap-3 text-sm text-zinc-200">
+        <input type="checkbox" className="h-5 w-5 accent-white" checked={autoSize} onChange={(e) => toggleAutoSize(e.target.checked)} />
+        Set size automatically from the inside spreads
+      </label>
+      {photo && photo.id === firstId && photo.size !== doc.size && (
+        <button type="button" className={`${tool} mt-2 w-full`} onClick={() => update((d) => ({ ...d, size: photo.size }), "size")}>
+          Use photo size: {photo.size.split("x").reverse().join(" × ")} in
+        </button>
+      )}
+
+      <Heading>Custom size</Heading>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+        <label className="grid gap-1 text-xs text-zinc-400">
+          Height (in)
+          <input
+            value={customH}
+            onChange={(e) => setCustomH(e.target.value.replace(/\D/g, "").slice(0, 2))}
+            inputMode="numeric"
+            aria-label="Spread height in inches"
+            className={sizeInput}
+          />
+        </label>
+        <span aria-hidden className="pb-2 text-zinc-400">×</span>
+        <label className="grid gap-1 text-xs text-zinc-400">
+          Width (in)
+          <input
+            value={customW}
+            onChange={(e) => setCustomW(e.target.value.replace(/\D/g, "").slice(0, 2))}
+            inputMode="numeric"
+            aria-label="Spread width in inches"
+            className={sizeInput}
+          />
+        </label>
+      </div>
+      <button
+        type="button"
+        className={`${tool} mt-2 w-full`}
+        disabled={!customValid || !customChanged}
+        onClick={() => update((d) => ({ ...d, size: `${customW}x${customH}` }), "size")}
+      >
+        Apply custom size
+      </button>
+      <p className="mt-2 text-xs leading-relaxed text-zinc-500">
+        This is the whole open spread, {MIN_SHEET_IN} to {MAX_SHEET_IN} in. Enter height × width: two 9 in wide, 12 in tall pages make 12 × 18.
+        Currently {doc.size.split("x").reverse().join(" × ")} in.
+      </p>
       <p className="mt-4 text-xs leading-relaxed text-zinc-500">
         Changing the size re-frames every page. Check your crops afterwards.
       </p>
@@ -813,6 +1007,7 @@ export default function AlbumEditor({
   const gridPages = Math.max(1, Math.ceil(listed.length / SPREADS_PER_GROUP));
   const groupNo = Math.min(gridPage, gridPages - 1);
   const visible = listed.slice(groupNo * SPREADS_PER_GROUP, (groupNo + 1) * SPREADS_PER_GROUP);
+  const allListedPicked = listed.length > 0 && listed.every(({ s }) => selected.has(s.id));
 
   const pickCover = (which: "cover" | "back") => {
     setMode("edit");
@@ -832,13 +1027,14 @@ export default function AlbumEditor({
 
   const spreadTile = ({ s, position }: { s: EditorSpread; position: number }) => {
     const isCurrent = stage === "pages" && current?.id === s.id;
+    const isPicked = selected.has(s.id);
 
     return (
       <li
         key={s.id}
-        draggable={!searching}
+        draggable={!searching && !selecting}
         onDragStart={() => {
-          if (!searching) setDragFrom(position);
+          if (!searching && !selecting) setDragFrom(position);
         }}
         onDragOver={(event) => event.preventDefault()}
         onDrop={() => {
@@ -850,10 +1046,11 @@ export default function AlbumEditor({
       >
         <button
           type="button"
-          onClick={() => goTo(position)}
-          aria-current={isCurrent}
+          onClick={() => (selecting ? toggleSelected(s.id) : goTo(position))}
+          aria-current={selecting ? undefined : isCurrent}
+          aria-pressed={selecting ? isPicked : undefined}
           aria-label={`Edit pages ${position * 2 + 1} and ${position * 2 + 2}${s.fileName ? `, ${s.fileName}` : ""}`}
-          className={`block w-full overflow-hidden rounded-lg ring-2 transition ${isCurrent ? "ring-white" : "ring-transparent hover:ring-white/30"}`}
+          className={`block w-full overflow-hidden rounded-lg ring-2 transition ${(selecting ? isPicked : isCurrent) ? "ring-white" : "ring-transparent hover:ring-white/30"}`}
         >
           <span className="relative block overflow-hidden bg-zinc-800" style={{ aspectRatio: spreadRatio, containerType: "size" }}>
             {s.thumbnail ? (
@@ -873,6 +1070,14 @@ export default function AlbumEditor({
             <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 text-[11px] font-semibold leading-4 text-white">
               {position + 1}
             </span>
+            {selecting && (
+              <span
+                aria-hidden
+                className={`absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded border ${isPicked ? "border-white bg-white text-black" : "border-white/70 bg-black/50"}`}
+              >
+                {isPicked && <Check className="h-3.5 w-3.5" />}
+              </span>
+            )}
             {attention(s) && (
               <span className="absolute bottom-1 right-1 rounded bg-amber-500 px-1.5 text-[10px] font-semibold leading-4 text-black">
                 Needs attention
@@ -950,6 +1155,46 @@ export default function AlbumEditor({
         >
           Needs attention {attentionCount}
         </button>
+          </>
+        )}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {!selecting ? (
+          <button type="button" className={tool} onClick={() => setSelecting(true)} disabled={shown.length === 0}>
+            <ListChecks className="h-4 w-4" aria-hidden />
+            Select
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={tool}
+              onClick={() =>
+                setSelected(
+                  allListedPicked ? new Set() : new Set(listed.map(({ s }) => s.id)),
+                )
+              }
+              disabled={listed.length === 0}
+            >
+              {allListedPicked ? "Clear selection" : `Select all (${listed.length})`}
+            </button>
+            <button
+              type="button"
+              className={`${tool} !border-red-500/40 !text-red-300`}
+              onClick={() => askDelete(selectedIds)}
+              disabled={selectedIds.length === 0 || deleting}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
+              Delete{selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
+            </button>
+            <button type="button" className={tool} onClick={stopSelecting}>
+              <X className="h-4 w-4" aria-hidden />
+              Cancel
+            </button>
+            <span className="text-sm text-zinc-400" aria-live="polite">
+              {selectedIds.length} selected
+            </span>
           </>
         )}
       </div>
@@ -1047,7 +1292,7 @@ export default function AlbumEditor({
   ) : (
     <div>
       <div
-        className="relative isolate overflow-hidden rounded-2xl border border-white/10 p-3 sm:p-6"
+        className="relative isolate overflow-hidden rounded-2xl border border-white/10 p-2 sm:p-4"
         style={backdrop.mode === "glow" ? { background: "radial-gradient(ellipse at center,#27272a 0%,#09090b 80%)" } : backdropBase(backdrop)}
       >
         {backdropImage && (
@@ -1057,7 +1302,7 @@ export default function AlbumEditor({
             style={{ inset: -backdrop.blur * 2, backgroundImage: `url(${JSON.stringify(backdropImage)})`, filter: `blur(${backdrop.blur}px)` }}
           />
         )}
-        <div className="mx-auto w-full" style={{ maxWidth: `max(280px, calc((100dvh - 20rem) * ${ratio}))` }}>
+        <div className="mx-auto w-full" style={{ maxWidth: `max(280px, calc((100dvh - 12rem) * ${ratio}))` }}>
           <Canvas url={canvasUrl} layout={layout} ratio={ratio} fold={!onCover} onChange={change} />
         </div>
       </div>
@@ -1083,8 +1328,8 @@ export default function AlbumEditor({
             <button type="button" className={tool} disabled={index === shown.length - 1} onClick={() => move(index, index + 1)} aria-label={`Move spread ${index + 1} later`} title="Move later">
               <ArrowRight className="h-4 w-4" aria-hidden />
             </button>
-            <button type="button" className={`${tool} !text-red-300`} disabled={busyId === current.id} onClick={remove} aria-label={`Delete spread ${index + 1}`}>
-              {busyId === current.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}
+            <button type="button" className={`${tool} !text-red-300`} disabled={deleting} onClick={() => askDelete([current.id])} aria-label={`Delete spread ${index + 1}`}>
+              <Trash2 className="h-4 w-4" aria-hidden />
             </button>
           </div>
         )}
@@ -1188,6 +1433,42 @@ export default function AlbumEditor({
           {aside}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmIds !== null}
+        title={
+          confirmIds && confirmIds.length > 1
+            ? `Delete ${confirmIds.length} photos?`
+            : "Delete this photo?"
+        }
+        message={
+          <>
+            <p>
+              {confirmIds && confirmIds.length > 1
+                ? `${confirmIds.length} photos will be removed from this album and deleted from storage.`
+                : `${spreads.find((s) => s.id === confirmIds?.[0])?.fileName ?? "This photo"} will be removed from this album and deleted from storage.`}{" "}
+              This cannot be undone.
+            </p>
+            {confirmIds?.some(
+              (id) =>
+                id === doc.look.cover.imageId ||
+                id === doc.look.backCover.imageId ||
+                (doc.look.background.mode === "image" && id === doc.look.background.imageId),
+            ) && (
+              <p className="text-amber-300">
+                One of them is used as the cover or backdrop. Pick another photo for it afterwards.
+              </p>
+            )}
+          </>
+        }
+        confirmLabel={confirmIds && confirmIds.length > 1 ? `Delete ${confirmIds.length} photos` : "Delete photo"}
+        loadingLabel="Deleting..."
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => {
+          if (!deleting) setConfirmIds(null);
+        }}
+      />
     </section>
   );
 }

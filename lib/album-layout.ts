@@ -124,6 +124,42 @@ export const FORMATS = [
 
 export const FORMAT_SIZES = ["36x12", "30x12", "24x12", "16x12"] as const;
 
+// Custom sheets: whole inches, width x height of the whole spread
+export const MIN_SHEET_IN = 6;
+export const MAX_SHEET_IN = 60;
+
+// "36x12" style text with both sides whole inches inside the allowed range
+export function isValidSheetSize(size: unknown): size is string {
+  if (typeof size !== "string") return false;
+  const match = /^(\d{1,2})x(\d{1,2})$/.exec(size);
+  if (!match) return false;
+
+  const [width, height] = [Number(match[1]), Number(match[2])];
+  return (
+    width >= MIN_SHEET_IN &&
+    width <= MAX_SHEET_IN &&
+    height >= MIN_SHEET_IN &&
+    height <= MAX_SHEET_IN
+  );
+}
+
+// Nearest whole-inch sheet with the same shape as a photo. Pixels give the
+// shape only, so the height stays as close to the preferred one as possible.
+export function sheetSizeFromPhoto(pxWidth: number, pxHeight: number, preferredHeight = 12): string | null {
+  const ratio = pxWidth / pxHeight;
+  if (!Number.isFinite(ratio) || ratio <= 0) return null;
+  const options: { size: string; error: number; distance: number }[] = [];
+  for (let h = MIN_SHEET_IN; h <= MAX_SHEET_IN; h++) {
+    const w = Math.round(h * ratio);
+    if (w < MIN_SHEET_IN || w > MAX_SHEET_IN) continue;
+    options.push({ size: `${w}x${h}`, error: Math.abs(w / h - ratio) / ratio, distance: Math.abs(h - preferredHeight) });
+  }
+  const close = options.filter((o) => o.error <= 0.006);
+  close.sort((a, b) => a.distance - b.distance || a.error - b.error);
+  options.sort((a, b) => a.error - b.error);
+  return (close[0] ?? options[0])?.size ?? null;
+}
+
 // The image can slide only as far as it still covers the frame
 export function clampLayout(layout: SpreadLayout): SpreadLayout {
   const zoom = clamp(layout.zoom, MIN_ZOOM, MAX_ZOOM);

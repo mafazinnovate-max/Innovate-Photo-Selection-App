@@ -157,7 +157,7 @@ export default function AlbumCard({ eventId, album }: { eventId: string; album: 
               autoFocus
               className={ui.input}
             />
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Submit pending="Saving…" className={`${ui.primary} ${small}`}>
                 Save title
               </Submit>
@@ -180,7 +180,7 @@ export default function AlbumCard({ eventId, album }: { eventId: string; album: 
               {album.spreads === 1 ? "spread" : "spreads"} and music are removed for good.
               {live && " Its customer link stops working right away."} This can&apos;t be undone.
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button type="button" autoFocus onClick={() => setMode("view")} className={`${ui.secondary} ${small}`}>
                 Keep album
               </button>

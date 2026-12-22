@@ -828,9 +828,9 @@ export default function AlbumViewer({
         initial={{ opacity: 0, y: -10 }}
         animate={introRunning ? { opacity: 0, y: -10 } : { opacity: 1, y: 0 }}
         transition={{ duration: 0.7, delay: 0.2 }}
-        className={`absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-4 text-[11px] uppercase tracking-[0.3em] sm:px-8 ${ink}`}
+        className={`absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 px-4 py-4 text-[11px] uppercase tracking-[0.3em] sm:px-8 ${ink}`}
       >
-        <span className="truncate">{studioName ?? heading}</span>
+        <span className="min-w-0 truncate">{studioName ?? heading}</span>
         {musicUrl && (
           <>
             <button
@@ -1005,7 +1005,7 @@ export default function AlbumViewer({
             <ChevronLeft className="h-5 w-5" aria-hidden />
           </button>
 
-          <div aria-live="polite" className={`min-w-[8.5rem] px-2 text-center leading-none ${light ? "text-black" : "text-white"}`}>
+          <div aria-live="polite" className={`min-w-[6.5rem] px-1 sm:min-w-[8.5rem] sm:px-2 text-center leading-none ${light ? "text-black" : "text-white"}`}>
             <div className="text-2xl font-bold tracking-wide" style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}>
               {readout}
             </div>

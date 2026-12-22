@@ -126,12 +126,13 @@ export function buildSnapshot(
       : undefined;
   const backImage = look.backCover.imageId ? byId.get(look.backCover.imageId) : undefined;
 
-  // A photo used only as the cover is not also a page, unless it is the
-  // only photo there is
-  const pages =
-    coverImage && look.cover.coverOnly && ready.length > 1
-      ? ready.filter((image) => image.id !== coverImage.id)
-      : ready;
+  // A photo used only as a cover is not also a page, unless that would leave
+  // no pages at all
+  const hidden = new Set<string>();
+  if (coverImage && look.cover.coverOnly) hidden.add(coverImage.id);
+  if (backImage && look.backCover.coverOnly) hidden.add(backImage.id);
+  const inside = ready.filter((image) => !hidden.has(image.id));
+  const pages = inside.length > 0 ? inside : ready;
 
   return {
     version: 1,
