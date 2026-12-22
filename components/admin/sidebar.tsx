@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -454,7 +453,8 @@ export default function Sidebar({
 
               const isActive =
                 pathname === item.href ||
-                pathname.startsWith(`${item.href}/`);
+                pathname.startsWith(`${item.href}/`) ||
+                (item.href === "/events" && pathname.startsWith("/album/")); // e-album pages belong to Events
 
               if (item.expandable) {
                 return (
