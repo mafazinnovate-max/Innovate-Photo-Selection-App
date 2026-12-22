@@ -102,6 +102,17 @@ export default async function StaffDashboardPage() {
             salaryType: true,
             joiningDate: true,
 
+            salaryHistory: {
+    orderBy: {
+        effectiveFromMonth: "desc",
+    },
+    select: {
+        effectiveFromMonth: true,
+        salary: true,
+        salaryType: true,
+    },
+},
+
             attendanceRecords: {
                 where: {
                     date: {
@@ -421,6 +432,12 @@ counts.unpaidLeaveDays = unpaidLeaveDates.size;
     summaryAsOfDate={summaryAsOfDate}
         joiningDate={staff.joiningDate.toISOString().slice(0, 10)}
     monthLabel={monthLabel}
+
+    salaryHistory={staff.salaryHistory.map((item) => ({
+    effectiveFromMonth: item.effectiveFromMonth.toISOString(),
+    salary: item.salary !== null ? Number(item.salary) : null,
+    salaryType: item.salaryType,
+}))}
 />
             }
             payslips={<StaffPayslips />} // <-- ADDED (2 of 2)
