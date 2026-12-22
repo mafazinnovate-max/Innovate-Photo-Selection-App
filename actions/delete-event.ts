@@ -5,9 +5,7 @@ import { v2 as cloudinary } from "cloudinary";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { verifyAuthToken } from "@/lib/auth";
-import { eventHasPublishedAlbum } from "@/lib/album-protection";
-import { musicFromSlots } from "@/lib/album-draft";
-import { parseSnapshot } from "@/lib/album-share";
+import { removeAlbum } from "@/lib/album-remove";
 import {
     DeleteObjectsCommand,
 } from "@aws-sdk/client-s3";
@@ -22,7 +20,9 @@ cloudinary.config({
     api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-export const deleteEvent = async (eventId: string) => {
+export const deleteEvent = async (
+    eventId: string,
+): Promise<{ success: boolean; message?: string }> => {
     try {
         // Get logged-in admin session
         const cookieStore = await cookies();
@@ -65,16 +65,6 @@ export const deleteEvent = async (eventId: string) => {
             return { success: false };
         }
 
-        // Archiving removes the image files, which would break the customer's
-        // published E-Album link
-        if (await eventHasPublishedAlbum(event.id)) {
-            return {
-                success: false,
-                message:
-                    "This event has a published E-Album. Unpublish it before deleting the event.",
-            };
-        }
-
         const images = event.folders.flatMap(
             (folder) => folder.images,
         );
@@ -97,25 +87,6 @@ export const deleteEvent = async (eventId: string) => {
 
         // Event cover image
         addR2Key(event.coverImageKey);
-
-        // E-Album music, current and from the last published snapshot
-        const albums = await prisma.album.findMany({
-            where: { eventId: event.id },
-            select: { id: true, publishedSnapshot: true },
-        });
-
-        const meta = await prisma.albumPage.findMany({
-            where: { position: -1, album: { eventId: event.id } },
-            select: { slots: true },
-        });
-
-        for (const row of meta) {
-            addR2Key(musicFromSlots(row.slots).musicKey);
-        }
-
-        for (const album of albums) {
-            addR2Key(parseSnapshot(album.publishedSnapshot)?.musicKey);
-        }
 
         // Gallery original, optimized and thumbnail images
         for (const image of images) {
@@ -193,6 +164,15 @@ export const deleteEvent = async (eventId: string) => {
                     );
                 }
             }
+        }
+
+        // E-Albums go with the event, and their links stop working
+        const albums = await prisma.album.findMany({
+            where: { eventId: event.id },
+            select: { id: true },
+        });
+        for (const album of albums) {
+            await removeAlbum(event.id, album.id);
         }
 
         // Soft delete the event in Neon.

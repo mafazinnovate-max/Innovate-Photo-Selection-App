@@ -85,6 +85,7 @@ export default async function FolderPage({
     where: {
       id: folderId,
        deletedAt: null,
+      type: { not: "album" }, // E-Album upload folders are never shown to clients
       event: {
         shareId: shareId,
          deletedAt: null,
@@ -278,6 +279,7 @@ const categoryFolders =
           eventId: folder.eventId,
           parentId: folder.parentId,
           deletedAt: null,
+          type: { not: "album" }, // E-Album upload folders are never shown to clients
         },
         select: {
           id: true,
@@ -297,6 +299,7 @@ const categoryFolders =
           eventId: folder.eventId,
           parentId: null,
           deletedAt: null,
+          type: { not: "album" }, // E-Album upload folders are never shown to clients
         },
         select: {
           id: true,

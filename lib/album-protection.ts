@@ -40,13 +40,3 @@ export async function isInPublishedAlbum(
     return !ids || ids.includes(id);
   });
 }
-
-// Archiving an event removes its image files, so it must wait until every
-// E-Album of the event has been unpublished
-export async function eventHasPublishedAlbum(eventId: string) {
-  const published = await prisma.album.count({
-    where: { eventId, publishedAt: { not: null } },
-  });
-
-  return published > 0;
-}

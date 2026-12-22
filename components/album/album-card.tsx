@@ -70,13 +70,13 @@ export default function AlbumCard({ eventId, album }: { eventId: string; album: 
       onKeyDown={(event) => {
         if (event.key === "Escape") setMode("view");
       }}
-      className="overflow-hidden rounded-2xl border border-white/10 bg-[#18181b]/80"
+      className="flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#18181b]/80"
     >
       <Link
         href={studio}
         aria-label={`Open ${album.title} in the studio`}
-        className="relative block overflow-hidden bg-zinc-900"
-        style={{ aspectRatio: album.sheetWidthIn / album.sheetHeightIn }}
+        className="relative block aspect-[3/1] shrink-0 overflow-hidden bg-zinc-900"
+
       >
         {album.coverUrl ? (
           <span
@@ -102,9 +102,9 @@ export default function AlbumCard({ eventId, album }: { eventId: string; album: 
         </span>
       </Link>
 
-      <div className="grid gap-3.5 p-5">
+      <div className="grid flex-1 content-start gap-3.5 p-5">
         <div>
-          <h3 className="break-words text-[22px] font-bold tracking-tight">{album.title}</h3>
+          <h3 title={album.title} className="truncate text-[22px] font-bold tracking-tight">{album.title}</h3>
           <p className={`${ui.muted} mt-1.5`}>
             {album.sheetHeightIn} × {album.sheetWidthIn} in, {shape(album.sheetWidthIn, album.sheetHeightIn)},{" "}
             {album.spreads} {album.spreads === 1 ? "spread" : "spreads"}

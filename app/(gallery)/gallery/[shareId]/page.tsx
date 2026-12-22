@@ -119,6 +119,7 @@ export default async function GalleryPage({
       eventId: event.id,
       parentId: parentId ?? null,
       deletedAt: null,
+      type: { not: "album" }, // E-Album upload folders are never shown to clients
     },
     select: {
       id: true,
@@ -202,6 +203,7 @@ export default async function GalleryPage({
       folder: {
         eventId: event.id,
         deletedAt: null,
+        type: { not: "album" }, // E-Album upload folders are never shown to clients
         ...(parentId ? { parentId } : {}),
       },
       isSelected: true,

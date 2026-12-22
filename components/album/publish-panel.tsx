@@ -23,7 +23,7 @@ type PublishPanelProps = {
 const ERRORS: Record<string, string> = {
   processing: "Some spreads are still processing. Try again in a moment.",
   empty: "Upload at least one spread before publishing.",
-  expiry: "Choose how long the link should work.",
+  expiry: "Choose how long the link should work, or pick a date from today onwards.",
 };
 
 const select =
@@ -122,6 +122,15 @@ export default function PublishPanel({
           className="flex flex-col gap-2"
         >
           <ExpirySelect withKeep={canKeep} />
+          <label className="flex flex-col gap-1 text-xs text-zinc-400">
+            Or choose the expiry date
+            <input
+              type="date"
+              name="expiryDate"
+              min={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })}
+              className={`${select} [color-scheme:dark]`}
+            />
+          </label>
           <button type="submit" disabled={!canPublish} className={primary}>
             {working ? "Publish changes" : "Publish album"}
           </button>
