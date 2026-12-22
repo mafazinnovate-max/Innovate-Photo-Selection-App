@@ -37,7 +37,7 @@ export default function EventCard({ event }: any) {
                 setOpenMenu(false);
                 router.refresh();
             } else {
-                alert("Failed to delete event");
+                alert(response.message ?? "Failed to delete event");
             }
         } catch (error) {
             console.log(error);

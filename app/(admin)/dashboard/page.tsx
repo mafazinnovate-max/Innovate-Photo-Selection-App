@@ -50,11 +50,12 @@ export default async function DashboardPage() {
       },
     }),
 
-    // Photos belonging to active events only
+    // Photos belonging to active events only (E-Album spreads are not gallery photos)
     prisma.image.count({
       where: {
         folder: {
           deletedAt: null,
+          type: { not: "album" },
           event: {
             studioId,
             deletedAt: null,
@@ -105,6 +106,7 @@ export default async function DashboardPage() {
         folders: {
           where: {
             deletedAt: null,
+            type: { not: "album" },
           },
           select: {
             id: true,
@@ -146,6 +148,9 @@ export default async function DashboardPage() {
         deletedAt: true,
         galleryMode: true,
         folders: {
+          where: {
+            type: { not: "album" },
+          },
           select: {
             id: true,
             name: true,

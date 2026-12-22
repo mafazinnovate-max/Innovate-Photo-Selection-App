@@ -55,12 +55,19 @@ export const deleteFolder = async (folderId: string) => {
             return { success: false };
         }
 
+        // Album folders are managed from the E-Album pages only
+        if (folder.type === "album") {
+            return { success: false };
+        }
+
         const studioId = session.studioId;
         const eventId = folder.event.id;
 
         // 3. Fetch folders and their images from this event
+        // Album folders are left out, so deleting a Bride or Groom folder can
+        // never remove an album or its photos
         const allFolders = await prisma.folder.findMany({
-            where: { eventId },
+            where: { eventId, type: { not: "album" } },
             include: { images: true },
         });
 
