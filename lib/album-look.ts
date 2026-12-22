@@ -9,7 +9,23 @@ import {
 // The album's cover and the backdrop behind the book. Saved with the draft
 // (in the reserved meta row) and frozen into the snapshot when published.
 
-export type BackgroundMode = "glow" | "color" | "gradient" | "image";
+export type BackgroundMode =
+  | "glow"
+  | "color"
+  | "gradient" // top to bottom
+  | "center" // second colour in the middle
+  | "corner" // second colour in two opposite corners
+  | "sides" // second colour on the left and right
+  | "image";
+
+// The ways to lay out the two colours, in the order the editor shows them
+export const BACKGROUND_STYLES = [
+  { mode: "gradient", label: "Top to bottom" },
+  { mode: "center", label: "Center glow" },
+  { mode: "corner", label: "Corners" },
+  { mode: "sides", label: "Sides" },
+  { mode: "color", label: "Solid" },
+] as const;
 
 export type AlbumBackground = {
   mode: BackgroundMode;
@@ -94,17 +110,25 @@ export const BACKGROUND_PRESETS: {
   value: Pick<AlbumBackground, "mode" | "color" | "color2">;
 }[] = [
   { id: "cinematic", label: "Cinematic", value: { mode: "glow", color: "#0b0b0d", color2: "#1c1c22" } },
-  { id: "midnight", label: "Midnight", value: { mode: "gradient", color: "#05060a", color2: "#16203a" } },
-  { id: "wine", label: "Wine", value: { mode: "gradient", color: "#14060a", color2: "#4a1424" } },
-  { id: "emerald", label: "Emerald", value: { mode: "gradient", color: "#04100c", color2: "#10392c" } },
-  { id: "gold", label: "Gold", value: { mode: "gradient", color: "#17110a", color2: "#5a4320" } },
-  { id: "blush", label: "Blush", value: { mode: "gradient", color: "#f7e4e6", color2: "#e9b9c0" } },
-  { id: "ivory", label: "Ivory", value: { mode: "gradient", color: "#f6f1e7", color2: "#d8cdb8" } },
-  { id: "charcoal", label: "Charcoal", value: { mode: "color", color: "#18181b", color2: "#18181b" } },
+  { id: "midnight", label: "Midnight", value: { mode: "gradient", color: "#05060a", color2: "#1b2a50" } },
+  { id: "wine", label: "Wine", value: { mode: "gradient", color: "#14060a", color2: "#54172a" } },
+  { id: "emerald", label: "Emerald", value: { mode: "gradient", color: "#04100c", color2: "#124434" } },
+  { id: "gold", label: "Gold", value: { mode: "gradient", color: "#17110a", color2: "#6b4f24" } },
+  { id: "plum", label: "Plum", value: { mode: "gradient", color: "#0e0714", color2: "#3d1d55" } },
+  { id: "teal", label: "Teal", value: { mode: "gradient", color: "#031012", color2: "#0f4a52" } },
+  { id: "sapphire", label: "Sapphire", value: { mode: "gradient", color: "#040a1c", color2: "#12388a" } },
+  { id: "mocha", label: "Mocha", value: { mode: "gradient", color: "#120c09", color2: "#4a3226" } },
+  { id: "copper", label: "Copper", value: { mode: "gradient", color: "#150a06", color2: "#7a3b1f" } },
+  { id: "charcoal", label: "Charcoal", value: { mode: "gradient", color: "#0f0f11", color2: "#2e2e34" } },
+  { id: "rose", label: "Rose", value: { mode: "gradient", color: "#2a0f18", color2: "#a34d68" } },
+  { id: "blush", label: "Blush", value: { mode: "gradient", color: "#e9b9c0", color2: "#f9eaec" } },
+  { id: "ivory", label: "Ivory", value: { mode: "gradient", color: "#d8cdb8", color2: "#f8f4ec" } },
+  { id: "sage", label: "Sage", value: { mode: "gradient", color: "#b9c6b4", color2: "#eef2ea" } },
+  { id: "sky", label: "Sky", value: { mode: "gradient", color: "#b7cbe0", color2: "#eef4fb" } },
 ];
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const MODES: BackgroundMode[] = ["glow", "color", "gradient", "image"];
+const MODES: BackgroundMode[] = ["glow", "color", "gradient", "center", "corner", "sides", "image"];
 
 export function normalizeBackground(value: unknown): AlbumBackground {
   const d = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
@@ -170,8 +194,8 @@ const luminance = (hex: string) => {
 // Light backdrops need dark controls and text
 export function backgroundIsLight(bg: Pick<AlbumBackground, "mode" | "color" | "color2">) {
   if (bg.mode === "color") return luminance(bg.color) > 0.6;
-  if (bg.mode === "gradient") return (luminance(bg.color) + luminance(bg.color2)) / 2 > 0.6;
-  return false;
+  if (bg.mode === "glow" || bg.mode === "image") return false;
+  return (luminance(bg.color) + luminance(bg.color2)) / 2 > 0.6;
 }
 
 // What the viewer draws behind the book. url is the resolved photo.
@@ -183,6 +207,17 @@ export function backdropBase(bg: ViewerBackground): CSSProperties {
   if (bg.mode === "color") return { backgroundColor: bg.color };
   if (bg.mode === "gradient") {
     return { backgroundImage: `linear-gradient(160deg, ${bg.color}, ${bg.color2})` };
+  }
+  if (bg.mode === "center") {
+    return { backgroundImage: `radial-gradient(ellipse at center, ${bg.color2} 0%, ${bg.color} 75%)` };
+  }
+  if (bg.mode === "corner") {
+    // "00" makes the same colour fully transparent, which avoids a grey edge
+    const spot = (at: string) => `radial-gradient(circle at ${at}, ${bg.color2} 0%, ${bg.color2}00 60%)`;
+    return { backgroundColor: bg.color, backgroundImage: `${spot("0% 0%")}, ${spot("100% 100%")}` };
+  }
+  if (bg.mode === "sides") {
+    return { backgroundImage: `linear-gradient(90deg, ${bg.color2}, ${bg.color} 35%, ${bg.color} 65%, ${bg.color2})` };
   }
   return { backgroundColor: "#000" };
 }

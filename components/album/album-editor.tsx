@@ -52,6 +52,7 @@ import {
 } from "@/lib/album-layout";
 import {
   BACKGROUND_PRESETS,
+  BACKGROUND_STYLES,
   DEFAULT_LOOK,
   backdropBase,
   type AlbumLook,
@@ -730,14 +731,19 @@ export default function AlbumEditor({
     </>
   );
 
+  // The colour layout in use, or top to bottom when coming from Cinematic, Solid or a photo
+  const blend = (mode: AlbumLook["background"]["mode"]) =>
+    mode === "center" || mode === "corner" || mode === "sides" ? mode : "gradient";
+
   const backgroundPanel = (
     <>
-      <Heading>Style</Heading>
+      <Heading>Colour grade</Heading>
       <div className="grid grid-cols-4 gap-2">
         {BACKGROUND_PRESETS.map((p) => {
-          const isOn =
-            backdrop.mode === p.value.mode &&
-            (p.value.mode === "glow" || (backdrop.color === p.value.color && backdrop.color2 === p.value.color2));
+          const glow = p.value.mode === "glow";
+          const isOn = glow
+            ? backdrop.mode === "glow"
+            : backdrop.mode !== "glow" && backdrop.mode !== "image" && backdrop.color === p.value.color && backdrop.color2 === p.value.color2;
           return (
             <motion.button
               key={p.id}
@@ -745,21 +751,43 @@ export default function AlbumEditor({
               whileHover={{ scale: 1.06 }}
               whileTap={{ scale: 0.95 }}
               aria-pressed={isOn}
-              aria-label={p.label}
-              onClick={() => setLook((l) => ({ ...l, background: { ...l.background, ...p.value } }), "bg")}
-              className={`aspect-square rounded-xl ring-2 ${isOn ? "ring-white" : "ring-transparent"}`}
-              style={
-                p.value.mode === "glow"
-                  ? { background: "conic-gradient(from 200deg, #3b2a1a, #1b2a3a, #3a1b2c, #3b2a1a)" }
-                  : backdropBase({ ...p.value, blur: 0 })
+              onClick={() =>
+                setLook((l) => ({ ...l, background: { ...l.background, ...p.value, mode: glow ? "glow" : blend(l.background.mode) } }), "bg")
               }
-            />
+              className="grid gap-1 text-center text-[11px] text-zinc-400"
+            >
+              <span
+                aria-hidden
+                className={`block aspect-square w-full rounded-xl border border-white/10 ring-2 ${isOn ? "ring-white" : "ring-transparent"}`}
+                style={
+                  glow
+                    ? { background: "conic-gradient(from 200deg, #3b2a1a, #1b2a3a, #3a1b2c, #3b2a1a)" }
+                    : backdropBase({ ...p.value, blur: 0 })
+                }
+              />
+              <span className="truncate">{p.label}</span>
+            </motion.button>
           );
         })}
       </div>
-      <div className="mt-1 grid grid-cols-4 gap-2 text-center text-[11px] text-zinc-500">
-        {BACKGROUND_PRESETS.map((p) => (
-          <span key={p.id}>{p.label}</span>
+
+      <Heading>Blend</Heading>
+      <div className="grid grid-cols-3 gap-2">
+        {BACKGROUND_STYLES.map((option) => (
+          <button
+            key={option.mode}
+            type="button"
+            aria-pressed={backdrop.mode === option.mode}
+            onClick={() => setLook((l) => ({ ...l, background: { ...l.background, mode: option.mode } }), "bg")}
+            className="grid gap-1 text-center text-[11px] text-zinc-400"
+          >
+            <span
+              aria-hidden
+              className={`block aspect-[4/3] w-full rounded-xl border border-white/10 ring-2 ${backdrop.mode === option.mode ? "ring-white" : "ring-transparent"}`}
+              style={backdropBase({ ...backdrop, mode: option.mode })}
+            />
+            <span>{option.label}</span>
+          </button>
         ))}
       </div>
 
@@ -774,12 +802,12 @@ export default function AlbumEditor({
               onChange={(e) =>
                 setLook((l) => {
                   const bg = { ...l.background, [key]: e.target.value };
-                  return { ...l, background: { ...bg, mode: bg.color === bg.color2 ? "color" : "gradient" } };
+                  return { ...l, background: { ...bg, mode: bg.color === bg.color2 ? "color" : blend(bg.mode) } };
                 }, "bg")
               }
               className="h-10 w-12 cursor-pointer rounded-xl border border-white/10 bg-transparent p-1"
             />
-            {i === 0 ? "Top" : "Bottom"}
+            {i === 0 ? "Base" : "Accent"}
           </label>
         ))}
       </div>

@@ -5,25 +5,33 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { requireStudioId } from "@/lib/album-auth";
+import { resolveAlbumParent } from "@/lib/album-parent";
 import { FORMAT_SIZES } from "@/lib/album-layout";
-import { readMusic } from "@/lib/album-draft";
-import { parseSnapshot } from "@/lib/album-share";
-import { deleteStoredObjects } from "@/lib/album-storage";
+import { removeAlbum } from "@/lib/album-remove";
 import { prisma } from "@/lib/prisma";
 
 const SIZES = FORMAT_SIZES;
 const Id = z.string().min(1);
 const Title = z.string().trim().min(1).max(60);
 
-// A title must be unique within its event (every album sits directly under
-// the event)
+// The list page of one owner: the event, or the Bride / Groom folder
+function listUrl(eventId: string, parentId?: string | null, error?: string) {
+  const query = new URLSearchParams();
+  if (parentId) query.set("folder", parentId);
+  if (error) query.set("error", error);
+  return `/album/${eventId}${query.size ? `?${query}` : ""}`;
+}
+
+// A title must be unique within its owner: the event, or the Bride / Groom
+// folder in bride and groom mode
 async function titleTaken(
   eventId: string,
   title: string,
+  parentId: string | null,
   exceptId?: string,
 ) {
   const folders = await prisma.folder.findMany({
-    where: { eventId, type: "album", deletedAt: null },
+    where: { eventId, type: "album", parentId, deletedAt: null },
     select: { name: true },
   });
 
@@ -48,12 +56,19 @@ export async function createAlbum(eventId: string, formData: FormData) {
 
   const event = await prisma.event.findFirst({
     where: { id: eventId, studioId, deletedAt: null },
-    select: { id: true },
+    select: { id: true, galleryMode: true },
   });
   if (!event) return;
 
-  if (await titleTaken(event.id, title.data)) {
-    redirect(`/album/${eventId}?error=duplicate`);
+  const parent = await resolveAlbumParent(
+    event.id,
+    event.galleryMode,
+    formData.get("parentId"),
+  );
+  if (!parent.ok) return;
+
+  if (await titleTaken(event.id, title.data, parent.parentId)) {
+    redirect(listUrl(eventId, parent.parentId, "duplicate"));
   }
 
   const last = await prisma.album.aggregate({
@@ -82,13 +97,13 @@ export async function createAlbum(eventId: string, formData: FormData) {
         eventId: event.id,
         type: "album",
         name: album.id,
-        parentId: null,
+        parentId: parent.parentId,
       },
     });
   });
 
   revalidatePath(`/album/${eventId}`);
-  redirect(`/album/${eventId}`);
+  redirect(listUrl(eventId, parent.parentId));
 }
 
 export async function renameAlbum(
@@ -108,8 +123,13 @@ export async function renameAlbum(
   });
   if (!album) return;
 
-  if (await titleTaken(eventId, title.data, albumId)) {
-    redirect(`/album/${eventId}?error=duplicate`);
+  const folder = await prisma.folder.findFirst({
+    where: { eventId, type: "album", name: albumId, deletedAt: null },
+    select: { parentId: true },
+  });
+
+  if (await titleTaken(eventId, title.data, folder?.parentId ?? null, albumId)) {
+    redirect(listUrl(eventId, folder?.parentId, "duplicate"));
   }
 
   await prisma.album.updateMany({
@@ -118,7 +138,7 @@ export async function renameAlbum(
   });
 
   revalidatePath(`/album/${eventId}`);
-  redirect(`/album/${eventId}`); // clears any old error message
+  redirect(listUrl(eventId, folder?.parentId)); // clears any old error message
 }
 
 
@@ -132,66 +152,12 @@ export async function deleteAlbum(eventId: string, albumId: string) {
     return;
   }
 
-  // Read the music files first, the album row is gone after the delete.
-  // A live album can be deleted too: its customer link stops working.
-  const draft = await prisma.album.findFirst({
-    where: {
-      id: albumId,
-      eventId,
-      event: { studioId, deletedAt: null },
-    },
-    select: { publishedSnapshot: true },
+  // A live album can be deleted too: its customer link stops working
+  const owned = await prisma.album.findFirst({
+    where: { id: albumId, eventId, event: { studioId, deletedAt: null } },
+    select: { id: true },
   });
-  const music = draft ? await readMusic(albumId) : null;
-
-  const deleted = await prisma.$transaction(async (tx) => {
-    // Delete only an album belonging to this studio.
-    const removed = await tx.album.deleteMany({
-      where: {
-        id: albumId,
-        eventId,
-        event: { studioId, deletedAt: null },
-      },
-    });
-
-    // Do nothing if the album is missing.
-    if (removed.count === 0) return false;
-
-    // Find the album's hidden upload folder.
-    const folder = await tx.folder.findFirst({
-      where: {
-        eventId,
-        type: "album",
-        name: albumId,
-        deletedAt: null,
-      },
-      select: { id: true },
-    });
-
-    // Retire the folder without deleting its images.
-    if (folder) {
-      // Release duplicate hashes so these photos can be uploaded again.
-      await tx.image.updateMany({
-        where: { folderId: folder.id },
-        data: { fileHash: null },
-      });
-
-      await tx.folder.update({
-        where: { id: folder.id },
-        data: { deletedAt: new Date() },
-      });
-    }
-
-    return true;
-  });
-
-  // Photos are kept, but the music belongs to this album alone
-  if (deleted && draft) {
-    await deleteStoredObjects([
-      music?.musicKey,
-      parseSnapshot(draft.publishedSnapshot)?.musicKey,
-    ]);
-  }
+  if (owned) await removeAlbum(eventId, albumId);
 
   revalidatePath(`/album/${eventId}`);
 }

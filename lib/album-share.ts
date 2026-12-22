@@ -41,6 +41,14 @@ export const EXPIRY_CHOICES = [
   { value: "365", label: "1 year", days: 365 },
 ] as const;
 
+// A date the admin typed (YYYY-MM-DD): the link works until the end of that day
+// in India. Returns undefined when it is not a date from today onwards.
+export function expiryFromDate(value: string, now = new Date()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const end = new Date(`${value}T23:59:59.999+05:30`);
+  return end.getTime() > now.getTime() ? end : undefined;
+}
+
 // Returns a Date, null (never expires) or undefined (not a valid choice)
 export function expiryFromChoice(
   choice: unknown,
@@ -295,6 +303,8 @@ export async function findLiveAlbum(token: string) {
   const album = await prisma.album.findUnique({
     where: { shareToken: token },
     select: {
+      id: true,
+      eventId: true,
       publishedAt: true,
       linkExpiresAt: true,
       publishedSnapshot: true,
@@ -314,6 +324,19 @@ export async function findLiveAlbum(token: string) {
 
   const snapshot = parseSnapshot(album.publishedSnapshot);
   if (!snapshot) return null;
+
+  // The Bride or Groom folder that owned the album was deleted
+  const folder = await prisma.folder.findFirst({
+    where: { eventId: album.eventId, type: "album", name: album.id },
+    select: { parentId: true },
+  });
+  if (folder?.parentId) {
+    const owner = await prisma.folder.findUnique({
+      where: { id: folder.parentId },
+      select: { deletedAt: true },
+    });
+    if (!owner || owner.deletedAt) return null;
+  }
 
   return {
     snapshot,

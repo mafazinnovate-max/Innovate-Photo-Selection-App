@@ -28,7 +28,7 @@ export default function AlbumShell({
   children,
 }: AlbumShellProps) {
   return (
-    <div className="relative isolate">
+    <div className="album-theme relative isolate">
       {backdropUrl && (
         <>
           <div

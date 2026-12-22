@@ -9,6 +9,7 @@ import { ownedAlbum, requireStudioId } from "@/lib/album-auth";
 import {
   buildSnapshot,
   expiryFromChoice,
+  expiryFromDate,
   isLinkExpired,
   isSpreadReady,
   newShareToken,
@@ -83,7 +84,12 @@ export async function publishAlbum(
 
   let linkExpiresAt: Date | null | undefined;
 
-  if (choice === "keep") {
+  const typed = formData.get("expiryDate");
+
+  // A typed date wins over the dropdown
+  if (typeof typed === "string" && typed) {
+    linkExpiresAt = expiryFromDate(typed, now);
+  } else if (choice === "keep") {
     // Only an existing link that has not expired can keep its expiry.
     // A null expiry means "never expires" and is kept as null.
     linkExpiresAt =

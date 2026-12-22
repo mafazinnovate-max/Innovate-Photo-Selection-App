@@ -470,13 +470,15 @@ export default function FoldersPage({
 
      <div className="flex w-full min-w-0 flex-col gap-3 sm:flex-row md:w-auto">
 
-      <Link
-  href={`/album/${eventId}`}
+      {(!isNested || selectedParent) && (
+<Link
+  href={isNested ? `/album/${eventId}?folder=${selectedParent}` : `/album/${eventId}`}
   className="group inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-3 font-medium text-zinc-100 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-zinc-500 hover:bg-zinc-800 hover:shadow-lg active:scale-[0.98] sm:w-auto"
 >
   <BookOpen size={17} />
   E-Album
 </Link>
+)}
 
   <Link
     href={`/events/${eventId}/edit`}
@@ -1388,7 +1390,8 @@ export default function FoldersPage({
             </p>
 
             <p className="mt-2 text-sm text-zinc-500">
-              This action cannot be undone.
+              E-Albums in this folder are deleted too and their customer links
+              stop working. This action cannot be undone.
             </p>
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">

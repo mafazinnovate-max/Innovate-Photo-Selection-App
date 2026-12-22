@@ -264,6 +264,7 @@ export default function EventCard({ event }: any) {
                             <li>• All folders</li>
                             <li>• All uploaded images</li>
                             <li>• All client selections</li>
+                            <li>• All E-Albums and their customer links</li>
                             <li>• Cloudinary files</li>
                         </ul>
 
