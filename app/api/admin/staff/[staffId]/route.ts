@@ -67,7 +67,12 @@ export async function PATCH(
                 id: staffId,
                 studioId: session.studioId,
             },
-            select: { id: true },
+            select: {
+    id: true,
+    salary: true,
+    salaryType: true,
+    joiningDate: true,
+},
         });
 
         if (!existingStaff) {
@@ -155,30 +160,110 @@ export async function PATCH(
             salary = new Prisma.Decimal(salaryText);
         }
 
-        const staff = await prisma.staff.update({
-            where: { id: existingStaff.id },
+       const now = new Date();
+
+const dateParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+}).formatToParts(now);
+
+const year = Number(dateParts.find((part) => part.type === "year")?.value);
+const month = Number(dateParts.find((part) => part.type === "month")?.value);
+
+const currentMonth = new Date(Date.UTC(year, month - 1, 1));
+
+const salaryChanged =
+    existingStaff.salary?.toString() !== salary?.toString() ||
+    existingStaff.salaryType !== salaryType;
+
+const staff = await prisma.$transaction(async (tx) => {
+    const joiningMonth = new Date(
+        Date.UTC(
+            parsedJoiningDate.getUTCFullYear(),
+            parsedJoiningDate.getUTCMonth(),
+            1,
+        ),
+    );
+
+    const firstSalaryHistory =
+        await tx.staffSalaryHistory.findFirst({
+            where: {
+                staffId: existingStaff.id,
+            },
+            orderBy: {
+                effectiveFromMonth: "asc",
+            },
+        });
+
+    if (!firstSalaryHistory) {
+        await tx.staffSalaryHistory.create({
             data: {
-                fullName,
-                phone,
-                email: email || null,
-                designation,
-                joiningDate: parsedJoiningDate,
+                staffId: existingStaff.id,
+                effectiveFromMonth: joiningMonth,
                 salary,
                 salaryType,
             },
-            select: {
-                id: true,
-                employeeId: true,
-                fullName: true,
-                phone: true,
-                email: true,
-                designation: true,
-                joiningDate: true,
-                isActive: true,
-                salary: true,
-                salaryType: true,
+        });
+    } else if (
+        joiningMonth < firstSalaryHistory.effectiveFromMonth
+    ) {
+        await tx.staffSalaryHistory.create({
+            data: {
+                staffId: existingStaff.id,
+                effectiveFromMonth: joiningMonth,
+                salary: firstSalaryHistory.salary,
+                salaryType: firstSalaryHistory.salaryType,
             },
         });
+    }
+
+    if (salaryChanged) {
+        await tx.staffSalaryHistory.upsert({
+            where: {
+                staffId_effectiveFromMonth: {
+                    staffId: existingStaff.id,
+                    effectiveFromMonth: currentMonth,
+                },
+            },
+            create: {
+                staffId: existingStaff.id,
+                effectiveFromMonth: currentMonth,
+                salary,
+                salaryType,
+            },
+            update: {
+                salary,
+                salaryType,
+            },
+        });
+    }
+
+    return tx.staff.update({
+        where: { id: existingStaff.id },
+        data: {
+            fullName,
+            phone,
+            email: email || null,
+            designation,
+            joiningDate: parsedJoiningDate,
+            salary,
+            salaryType,
+        },
+        select: {
+            id: true,
+            employeeId: true,
+            fullName: true,
+            phone: true,
+            email: true,
+            designation: true,
+            joiningDate: true,
+            isActive: true,
+            salary: true,
+            salaryType: true,
+        },
+    });
+});
 
         return NextResponse.json({
             staff: {

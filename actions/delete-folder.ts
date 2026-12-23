@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { verifyAuthToken } from "@/lib/auth";
 import { DeleteObjectsCommand } from "@aws-sdk/client-s3";
 import { r2, R2_BUCKET_NAME } from "@/lib/r2";
+import { removeAlbum } from "@/lib/album-remove";
 
 cloudinary.config({
     cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -55,12 +56,18 @@ export const deleteFolder = async (folderId: string) => {
             return { success: false };
         }
 
+        // Album folders are managed from the E-Album pages only
+        if (folder.type === "album") {
+            return { success: false };
+        }
+
         const studioId = session.studioId;
         const eventId = folder.event.id;
 
         // 3. Fetch folders and their images from this event
+        // Album folders are left out here; albums are removed below
         const allFolders = await prisma.folder.findMany({
-            where: { eventId },
+            where: { eventId, type: { not: "album" } },
             include: { images: true },
         });
 
@@ -86,6 +93,20 @@ export const deleteFolder = async (folderId: string) => {
         const foldersToDelete = allFolders.filter(
             (item) => folderIds.has(item.id)
         );
+
+        // E-Albums owned by a deleted folder go with it, and their links stop
+        const albumFolders = await prisma.folder.findMany({
+            where: {
+                eventId,
+                type: "album",
+                deletedAt: null,
+                parentId: { in: Array.from(folderIds) },
+            },
+            select: { name: true },
+        });
+        for (const albumFolder of albumFolders) {
+            await removeAlbum(eventId, albumFolder.name);
+        }
 
         // 5. Collect R2 image keys
         const r2Prefix = `studios/${studioId}/`;

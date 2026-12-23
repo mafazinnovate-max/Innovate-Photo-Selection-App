@@ -33,6 +33,7 @@ model Event {
   studio          Studio?         @relation(fields: [studioId], references: [id], onDelete: Cascade)
   folders         Folder[]
   galleryAccesses GalleryAccess[]
+  albums          Album[]
 }
 
 model Folder {
@@ -140,6 +141,7 @@ model Studio {
   description          String?
   internalNotes        String?
   isActive             Boolean  @default(true)
+  themeId              String   @default("classic-dark")
 
   admins           Admin[]
   events           Event[]
@@ -447,6 +449,7 @@ model Staff {
   attendanceRecords AttendanceRecord[]
   leaveRequests     LeaveRequest[]
   payrollRecords    MonthlyPayroll[]
+  salaryHistory     StaffSalaryHistory[]
   payslips          Payslip[]
   assignedTasks     StaffTask[]
 
@@ -577,6 +580,23 @@ model MonthlyPayroll {
   @@index([staffId, month])
 }
 
+model StaffSalaryHistory {
+  id                String     @id @default(cuid())
+  staffId           String
+  effectiveFromMonth DateTime  @db.Date
+
+  salary            Decimal?   @db.Decimal(12, 2)
+  salaryType        SalaryType
+
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, effectiveFromMonth])
+  @@index([staffId, effectiveFromMonth])
+}
+
 model Payslip {
   id        String        @id @default(cuid())
   studioId  String
@@ -603,21 +623,56 @@ model Payslip {
   @@index([staffId, status, month])
 }
 
-
 model PasswordResetOtp {
-  id                 String   @id @default(cuid())
-  accountType        String
-  accountId          String
-  otpHash            String
-  expiresAt          DateTime
-  attempts           Int      @default(0)
-  verifiedAt         DateTime?
-  resetTokenHash     String?
+  id                  String    @id @default(cuid())
+  accountType         String
+  accountId           String
+  otpHash             String
+  expiresAt           DateTime
+  attempts            Int       @default(0)
+  verifiedAt          DateTime?
+  resetTokenHash      String?
   resetTokenExpiresAt DateTime?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   @@unique([accountType, accountId])
   @@index([expiresAt])
 }
 
+model Album {
+  id                String    @id @default(cuid())
+  eventId           String
+  title             String
+  sortOrder         Int       @default(0)
+  sheetWidthIn      Int       @default(36)
+  sheetHeightIn     Int       @default(12)
+  coverImageId      String?
+  spreadOrder       String[]  @default([])
+  musicKey          String?
+  musicName         String?
+  draftVersion      Int       @default(1)
+  publishedSnapshot Json?
+  publishedAt       DateTime?
+  shareToken        String?   @unique
+  linkExpiresAt     DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  event Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  pages AlbumPage[]
+
+  @@index([eventId, sortOrder])
+}
+
+model AlbumPage {
+  id         String @id @default(cuid())
+  albumId    String
+  position   Int
+  layoutType String @default("spread")
+  slots      Json
+
+  album Album @relation(fields: [albumId], references: [id], onDelete: Cascade)
+
+  @@unique([albumId, position])
+}

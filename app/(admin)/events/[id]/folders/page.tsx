@@ -16,6 +16,7 @@ export default async function EventFoldersPage({
   const folders = await prisma.folder.findMany({
     where: {
       eventId: id,
+      type: { not: "album" },
     },
     orderBy: {
       createdAt: "desc",
@@ -38,6 +39,9 @@ export default async function EventFoldersPage({
     },
     include: {
       folders: {
+        where: {
+          type: { not: "album" },
+        },
         include: {
           images: true,
         },
