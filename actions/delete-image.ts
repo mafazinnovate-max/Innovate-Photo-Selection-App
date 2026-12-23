@@ -6,6 +6,7 @@ import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { verifyAuthToken } from "@/lib/auth";
+import { isInPublishedAlbum } from "@/lib/album-protection";
 
 async function getAuthorizedStudioId() {
     const cookieStore = await cookies();
@@ -98,6 +99,11 @@ export const deleteImage = async (imageId: string) => {
         });
 
         if (!image || image.folder.event.studioId !== studioId) {
+            return { success: false };
+        }
+
+        // Customers are served this image through a published E-Album
+        if (await isInPublishedAlbum([image])) {
             return { success: false };
         }
 

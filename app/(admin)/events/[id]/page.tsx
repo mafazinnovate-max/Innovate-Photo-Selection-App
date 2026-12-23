@@ -21,6 +21,7 @@ export default async function EventPage({ params }: EventPageProps) {
       folders: {
         where: {
           deletedAt: null,
+          type: { not: "album" },
         },
         include: {
           images: true,
@@ -37,6 +38,7 @@ export default async function EventPage({ params }: EventPageProps) {
     where: {
       eventId: id,
       deletedAt: null,
+      type: { not: "album" },
     },
     orderBy: {
       createdAt: "asc",

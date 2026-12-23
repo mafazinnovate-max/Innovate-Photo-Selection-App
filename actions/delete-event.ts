@@ -5,6 +5,7 @@ import { v2 as cloudinary } from "cloudinary";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { verifyAuthToken } from "@/lib/auth";
+import { removeAlbum } from "@/lib/album-remove";
 import {
     DeleteObjectsCommand,
 } from "@aws-sdk/client-s3";
@@ -19,7 +20,9 @@ cloudinary.config({
     api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-export const deleteEvent = async (eventId: string) => {
+export const deleteEvent = async (
+    eventId: string,
+): Promise<{ success: boolean; message?: string }> => {
     try {
         // Get logged-in admin session
         const cookieStore = await cookies();
@@ -161,6 +164,15 @@ export const deleteEvent = async (eventId: string) => {
                     );
                 }
             }
+        }
+
+        // E-Albums go with the event, and their links stop working
+        const albums = await prisma.album.findMany({
+            where: { eventId: event.id },
+            select: { id: true },
+        });
+        for (const album of albums) {
+            await removeAlbum(event.id, album.id);
         }
 
         // Soft delete the event in Neon.

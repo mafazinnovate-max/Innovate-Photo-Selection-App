@@ -86,6 +86,22 @@ export async function GET(request: Request) {
                 salary: true,
                 salaryType: true,
 
+                salaryHistory: {
+    where: {
+        effectiveFromMonth: {
+            lte: monthStart,
+        },
+    },
+    orderBy: {
+        effectiveFromMonth: "desc",
+    },
+    take: 1,
+    select: {
+        salary: true,
+        salaryType: true,
+    },
+},
+
                 attendanceRecords: {
                     where: {
                         date: {
@@ -124,38 +140,45 @@ export async function GET(request: Request) {
         });
 
         const payroll = staffMembers.map((member) => {
-            const payrollInput = {
-                salary: member.salary?.toString() ?? null,
-                salaryType: member.salaryType,
-                joiningDate: member.joiningDate,
-                attendanceRecords: member.attendanceRecords,
-                leaveRequests: member.leaveRequests,
-                commonHolidays: studio.commonHolidays,
-                month,
-            };
+    const applicableSalary = member.salaryHistory[0];
 
-            const calculation = calculatePayroll(payrollInput);
+    const payrollSalary = applicableSalary?.salary ?? null;
 
-            const attendanceSummary =
-                member.salaryType === "MONTHLY"
-                    ? calculateAttendanceSummary(payrollInput)
-                    : null;
+   const payrollSalaryType =
+    applicableSalary?.salaryType ?? member.salaryType;
 
-            return {
-                staffId: member.id,
-                employeeId: member.employeeId,
-                fullName: member.fullName,
-                designation: member.designation,
-                isActive: member.isActive,
-                salary: member.salary?.toString() ?? null,
+    const payrollInput = {
+        salary: payrollSalary?.toString() ?? null,
+        salaryType: payrollSalaryType,
+        joiningDate: member.joiningDate,
+        attendanceRecords: member.attendanceRecords,
+        leaveRequests: member.leaveRequests,
+        commonHolidays: studio.commonHolidays,
+        month,
+    };
 
-                ...calculation,
+    const calculation = calculatePayroll(payrollInput);
 
-                ...(attendanceSummary
-                    ? { attendanceSummary }
-                    : {}),
-            };
-        });
+    const attendanceSummary =
+        payrollSalaryType === "MONTHLY"
+            ? calculateAttendanceSummary(payrollInput)
+            : null;
+
+    return {
+        staffId: member.id,
+        employeeId: member.employeeId,
+        fullName: member.fullName,
+        designation: member.designation,
+        isActive: member.isActive,
+        salary: payrollSalary?.toString() ?? null,
+
+        ...calculation,
+
+        ...(attendanceSummary
+            ? { attendanceSummary }
+            : {}),
+    };
+});
 
         return NextResponse.json({
             month,

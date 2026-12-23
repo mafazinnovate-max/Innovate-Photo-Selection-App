@@ -37,7 +37,7 @@ export default function EventCard({ event }: any) {
                 setOpenMenu(false);
                 router.refresh();
             } else {
-                alert("Failed to delete event");
+                alert(response.message ?? "Failed to delete event");
             }
         } catch (error) {
             console.log(error);
@@ -264,6 +264,7 @@ export default function EventCard({ event }: any) {
                             <li>• All folders</li>
                             <li>• All uploaded images</li>
                             <li>• All client selections</li>
+                            <li>• All E-Albums and their customer links</li>
                             <li>• Cloudinary files</li>
                         </ul>
 

@@ -51,6 +51,8 @@ export default async function EventsPage() {
     orderBy: { createdAt: "desc" },
     include: {
       folders: {
+        // E-Album upload folders are not selection categories
+        where: { type: { not: "album" } },
         select: {
           id: true,
           name: true,
