@@ -13,6 +13,7 @@ import FAQCTASection from "@/components/landingpage/FAQCTASection";
 import Footer from "@/components/landingpage/Footer";
 import PicknnovateIntro from "@/components/landingpage/PicknnovateIntro";
 import { FestiveOffers } from '@/components/festive-offers';
+import ChristmasEffects from "@/components/landingpage/ChristmasEffects";
 
 
 const inter = Inter({
@@ -216,6 +217,7 @@ export default async function Home() {
                     __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
                 }}
             />
+            <ChristmasEffects />
             {/* <PicknnovateIntro />  */}
             <LandingPageSmoothScroll />
             <CursorRibbon />
