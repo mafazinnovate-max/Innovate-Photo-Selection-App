@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styles from "./christmas-effects.module.css";
+import { createSettledSnow } from "./settledSnow";
 import SnowPatches from "./SnowPatches";
 import ChristmasMusic from "./ChristmasMusic";
 
@@ -37,6 +38,7 @@ function SnowCanvas() {
         const soft = sprite([[0, "rgba(255,255,255,1)"], [0.4, "rgba(240,247,255,.8)"], [1, "rgba(230,240,255,0)"]]);
         let w = 0, h = 0, frame = 0, last = 0, age = 0;
         let flakes: Flake[] = [];
+        const snow = createSettledSnow(ctx);
 
         const makeFlake = (i: number): Flake => {
             const depth = i % 10 < 5 ? 0 : i % 10 < 9 ? 1 : 2; // far, middle, near
@@ -59,6 +61,7 @@ function SnowCanvas() {
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             const small = w < 640;
             flakes = Array.from({ length: small ? 55 : 120 }, (_, i) => makeFlake(i));
+            snow.resize(w, h);
             draw(0);
         };
 
@@ -67,11 +70,14 @@ function SnowCanvas() {
             const still = motion.matches;
 
             if (!still) {
-                for (const f of flakes) {
+                snow.draw(dt);
+                for (const [i, f] of flakes.entries()) {
+                    const from = f.y;
                     f.y += f.speed * dt;
                     f.phase += dt * 0.9;
                     if (f.y > h + 10) { f.y = -10; f.x = rand(0, w); }
                     const x = f.x + Math.sin(f.phase) * f.sway + Math.sin(f.phase * 0.23) * f.r * 6; // slow gusts
+                    if (snow.land(x, from, f.y, f.r, i % 10 < 5)) { f.y = -10; f.x = rand(0, w); continue; }
                     ctx.globalAlpha = f.alpha;
                     if (f.crystal) {
                         ctx.strokeStyle = "#f4f9ff";
@@ -114,6 +120,7 @@ function SnowCanvas() {
         motion.addEventListener("change", start);
         return () => {
             cancelAnimationFrame(frame);
+            snow.destroy();
             window.removeEventListener("resize", onResize);
             motion.removeEventListener("change", start);
         };
