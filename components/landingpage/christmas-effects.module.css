@@ -1,0 +1,82 @@
+.layer { position: fixed; inset: 0; z-index: 39; overflow: hidden; pointer-events: none; }
+.snow { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.lights { position: absolute; top: 0; left: 0; right: 0; display: flex; height: 34px; }
+.segment { position: relative; flex: 1; height: 13px; border-bottom: 1px solid rgba(201, 164, 92, .55); border-radius: 0 0 50% 50%; }
+.bulb { position: absolute; left: calc(50% - 3px); top: 12px; width: 6px; height: 10px; border-radius: 45% 45% 50% 50%;
+    background: radial-gradient(circle at 40% 35%, #fffdf2, #ffd36a 45%, #d8921c);
+    box-shadow: 0 0 8px 2px rgba(255, 196, 80, .55), 0 0 22px 6px rgba(255, 180, 50, .22);
+    animation: glow 3.6s ease-in-out infinite alternate; }
+.bulb::before { content: ""; position: absolute; top: -3px; left: 1px; width: 4px; height: 3px; background: #8a7446; }
+@keyframes glow { from { opacity: .55; } to { opacity: 1; } }
+
+.flight { position: absolute; top: clamp(76px, 13vh, 140px); left: 0; width: clamp(230px, 40vw, 540px);
+    filter: drop-shadow(0 0 10px rgba(255, 201, 60, .4)); }
+.toRight { animation: right 14s linear both; }
+.toLeft { animation: left 14s linear both; }
+.bob { animation: bob 2.8s ease-in-out infinite; }
+.bob img { display: block; width: 100%; height: auto; }
+@keyframes right { from { transform: translate3d(-110%, 30px, 0); } to { transform: translate3d(105vw, -40px, 0); } }
+@keyframes left { from { transform: translate3d(105vw, 30px, 0); } to { transform: translate3d(-110%, -40px, 0); } }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-9px) rotate(1.5deg); } }
+
+.elf { position: absolute; left: 8px; bottom: 6px; width: clamp(80px, 9vw, 130px); height: auto; }
+
+.giftArea {
+    position: absolute;
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    pointer-events: auto;
+}
+
+.gift { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; cursor: pointer; color: #ffc93c;
+    background: rgba(20, 22, 26, .92); border: 1px solid rgba(255, 211, 106, .55);
+    box-shadow: 0 4px 22px rgba(0, 0, 0, .3), 0 0 18px rgba(255, 201, 60, .18); transition: transform .18s; }
+.gift:hover { transform: translateY(-3px); }
+.gift:focus-visible { outline: 2px solid #ffc93c; outline-offset: 4px; }
+.surprise {
+    margin: 0;
+    max-width: min(280px, calc(100vw - 110px));
+    padding: 11px 14px;
+    border-radius: 14px;
+    font-size: 12px;
+    color: #f4f1ea;
+    background: rgba(20, 22, 26, .94);
+    border: 1px solid rgba(255, 211, 106, .35);
+    animation: rise .22s ease-out both;
+    text-align: center;
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+@media (max-width: 640px) {
+    .segment:nth-child(2n) { display: none; }
+    .flight { top: 96px; }
+    .elf { display: none; }
+    .gift { width: 43px; height: 43px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bulb, .surprise { animation: none; }
+    .flight { display: none; }
+    .gift { transition: none; }
+}
+
+/* v3: Santa sizing, snow accumulation, music */
+.flight img { display: block; width: clamp(210px, 34vw, 500px); height: auto; aspect-ratio: 800 / 340; }
+.ledges { position: absolute; top: 0; left: 0; right: 0; height: 0; z-index: 38; pointer-events: none; }
+.ledge { position: absolute; width: clamp(90px, 17vw, 240px); transform: translateY(-62%); }
+.pile { position: fixed; bottom: -8px; width: clamp(100px, 20vw, 300px); z-index: 38; pointer-events: none; }
+.left { left: 0; }
+.right { right: 0; }
+.mirror { transform: scaleX(-1); }
+.mound { display: block; width: 100%; height: auto; overflow: visible; transform-origin: 50% 80%;
+    filter: drop-shadow(0 5px 5px rgba(8, 18, 40, .4)); }
+.crumb { position: fixed; z-index: 41; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(60, 90, 140, .6); pointer-events: none; }
+.music { position: fixed; left: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; align-items: center; gap: 6px;
+    min-width: 42px; height: 42px; justify-content: center; padding: 0 13px; border-radius: 21px; cursor: pointer; pointer-events: auto;
+    color: #e8c77e; background: rgba(0, 0, 0, .82); border: 1px solid rgba(201, 164, 92, .7); }
+.hint { font-size: 12px; }
