@@ -304,6 +304,21 @@ export default function AdminLeaveRequests() {
                 </p>
             </div>
 
+
+<div className="rounded-xl border border-zinc-800 bg-zinc-900/40 px-4 py-3">
+    <p className="text-sm font-semibold text-white">
+        Leave Policy
+    </p>
+    <p className="mt-1 text-xs leading-5 text-emerald-400">
+        Paid Leave: Earned Leave (EL)
+    </p>
+    <p className="mt-1 text-xs leading-5 text-zinc-400">
+        Unpaid Leave: Casual Leave (CL), Sick Leave (SL),
+        Leave Without Pay (LWP)
+    </p>
+</div>
+
+
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {filters.map((item) => (
                     <button
