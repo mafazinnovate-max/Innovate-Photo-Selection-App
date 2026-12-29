@@ -1,0 +1,33 @@
+.nyi { position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; background: #000; color: #fff3d6; }
+.nyi canvas, .nyi #flash { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nyi #flash { opacity: 0; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle at 50% 38%, #fff, #ffcf6b 30%, #0000 75%); }
+.nyi #t { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; background: radial-gradient(ellipse 60% 34% at 50% 50%, #000b, #0000); }
+.nyi h1 { margin: 0; width: min(92vw, 100vh); line-height: 0; }
+.nyi h1 svg { width: 100%; height: auto; overflow: visible; }
+.nyi h2 { margin: 0; }
+.nyi-shine { position: relative; display: block; width: min(96vw, 110vh); }
+.nyi-shine img { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 10px #000); }
+/* light sweep, clipped to the lettering itself */
+.nyi-shine::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(105deg, #0000 42%, #fffffff2 50%, #0000 58%) 150% 0 / 250% 100% no-repeat;
+    -webkit-mask: url(/new-year-intro/happy-new-year.webp) center / 100% 100% no-repeat;
+    mask: url(/new-year-intro/happy-new-year.webp) center / 100% 100% no-repeat;
+    animation: nyi-shine 2.8s ease-in-out infinite;
+}
+@keyframes nyi-shine { 0% { background-position: 150% 0; } 60%, 100% { background-position: -50% 0; } }
+.nyi .bar { position: absolute; left: 0; right: 0; top: 0; height: 9vh; background: #000; }
+.nyi button { position: absolute; right: 16px; bottom: calc(2vh + env(safe-area-inset-bottom, 0px)); z-index: 2; padding: 9px 20px; font-size: 14px; color: inherit; background: #000c; border: 1px solid #e8b64c88; border-radius: 99px; cursor: pointer; }
+.nyi button[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .nyi-shine::after { display: none; } }
+
+/* phones held upright: use the full width */
+@media (orientation: portrait) {
+    .nyi h1 { width: 94vw; max-width: 720px; }
+    .nyi-shine { width: 100vw; max-width: 900px; }
+}
+/* phones held sideways: keep both lines inside the short screen */
+@media (orientation: landscape) and (max-height: 500px) {
+    .nyi h1 { width: 92vh; }
+    .nyi-shine { width: 118vh; }
+}
