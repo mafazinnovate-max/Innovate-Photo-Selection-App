@@ -64,6 +64,33 @@ export default function Template2({
 
   const phoneLink = profile.phoneNumber?.replace(/[^\d+]/g, "");
 
+    const hasText = (value: string | null | undefined) =>
+    Boolean(value?.trim());
+
+  const hasPackages = profile.packages.length > 0;
+  const hasPortfolio = photos.length > 0;
+
+  const hasAbout =
+    hasText(profile.description) ||
+    hasText(profile.additionalInfo) ||
+    hasText(profile.ownerName) ||
+    hasText(profile.ownerPhone);
+
+  const hasContact =
+    hasText(profile.phoneNumber) ||
+    hasText(profile.email) ||
+    hasText(profile.address) ||
+    hasText(profile.location) ||
+    socialLinks.length > 0;
+
+  const navigation = [
+    { label: "Home", href: "#home" },
+    ...(hasPackages ? [{ label: "Packages", href: "#packages" }] : []),
+    ...(hasAbout ? [{ label: "About", href: "#about" }] : []),
+    ...(hasPortfolio ? [{ label: "Portfolio", href: "#portfolio" }] : []),
+    ...(hasContact ? [{ label: "Contact", href: "#contact" }] : []),
+  ];
+
   const closeMenu = () => setMenuOpen(false);
 
   const togglePortfolio = () => {
@@ -100,31 +127,27 @@ export default function Template2({
             </span>
           </a>
 
-          <nav className="hidden items-center gap-5 text-xs font-semibold uppercase tracking-widest text-white/70 lg:flex xl:gap-8">
-            <a href="#home" className="transition hover:text-yellow-400">
-              Home
-            </a>
-            <a href="#packages" className="transition hover:text-yellow-400">
-              Packages
-            </a>
-            <a href="#about" className="transition hover:text-yellow-400">
-              About
-            </a>
-            <a href="#portfolio" className="transition hover:text-yellow-400">
-              Portfolio
-            </a>
-            <a href="#contact" className="transition hover:text-yellow-400">
-              Contact
-            </a>
+                   <nav className="hidden items-center gap-5 text-xs font-semibold uppercase tracking-widest text-white/70 lg:flex xl:gap-8">
+            {navigation.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="transition hover:text-yellow-400"
+              >
+                {item.label}
+              </a>
+            ))}
           </nav>
 
           <div className="flex shrink-0 items-center gap-3">
-            <a
-              href="#contact"
-              className="hidden rounded-full bg-yellow-400 px-5 py-3 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-yellow-300 sm:inline-flex"
-            >
-              Let's Talk
-            </a>
+                       {hasContact && (
+              <a
+                href="#contact"
+                className="hidden rounded-full bg-yellow-400 px-5 py-3 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-yellow-300 sm:inline-flex"
+              >
+                Let's Talk
+              </a>
+            )}
 
             {/* Mobile Hamburger */}
             <button
@@ -162,13 +185,7 @@ export default function Template2({
           }`}
         >
           <nav className="mx-auto flex max-w-7xl flex-col px-5 py-4 sm:px-8">
-            {[
-              { label: "Home", href: "#home" },
-              { label: "Packages", href: "#packages" },
-              { label: "About", href: "#about" },
-              { label: "Portfolio", href: "#portfolio" },
-              { label: "Contact", href: "#contact" },
-            ].map((item) => (
+                        {navigation.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
@@ -178,6 +195,16 @@ export default function Template2({
                 {item.label}
               </a>
             ))}
+
+            {hasContact && (
+              <a
+                href="#contact"
+                onClick={closeMenu}
+                className="mt-4 rounded-full bg-yellow-400 px-5 py-3 text-center text-xs font-bold uppercase tracking-wider text-black transition hover:bg-yellow-300"
+              >
+                Let's Talk
+              </a>
+            )}
 
             <a
               href="#contact"
@@ -220,20 +247,24 @@ export default function Template2({
             </p>
           )}
 
-          <div className="mt-8 flex flex-wrap gap-3 sm:mt-10 sm:gap-4">
-            <a
-              href="#portfolio"
-              className="rounded-full bg-yellow-400 px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-yellow-300 sm:px-8 sm:py-4 sm:text-sm"
-            >
-              Explore Our Work
-            </a>
+                    <div className="mt-8 flex flex-wrap gap-3 sm:mt-10 sm:gap-4">
+            {hasPortfolio && (
+              <a
+                href="#portfolio"
+                className="rounded-full bg-yellow-400 px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-yellow-300 sm:px-8 sm:py-4 sm:text-sm"
+              >
+                Explore Our Work
+              </a>
+            )}
 
-            <a
-              href="#contact"
-              className="rounded-full border border-white/50 px-6 py-3.5 text-xs font-bold uppercase tracking-wider transition hover:border-yellow-400 hover:text-yellow-400 sm:px-8 sm:py-4 sm:text-sm"
-            >
-              Contact Us
-            </a>
+            {hasContact && (
+              <a
+                href="#contact"
+                className="rounded-full border border-white/50 px-6 py-3.5 text-xs font-bold uppercase tracking-wider transition hover:border-yellow-400 hover:text-yellow-400 sm:px-8 sm:py-4 sm:text-sm"
+              >
+                Contact Us
+              </a>
+            )}
           </div>
         </div>
       </section>
@@ -282,12 +313,14 @@ export default function Template2({
                     {item.description}
                   </p>
 
-                  <a
-                    href="#contact"
-                    className="mt-8 block rounded-full bg-yellow-400 px-6 py-4 text-center text-xs font-black uppercase tracking-widest text-black transition hover:bg-yellow-300"
-                  >
-                    Get Started
-                  </a>
+                                    {hasContact && (
+                    <a
+                      href="#contact"
+                      className="mt-8 block rounded-full bg-yellow-400 px-6 py-4 text-center text-xs font-black uppercase tracking-widest text-black transition hover:bg-yellow-300"
+                    >
+                      Get Started
+                    </a>
+                  )}
                 </article>
               ))}
             </div>
@@ -296,7 +329,7 @@ export default function Template2({
       )}
 
       {/* Studio About */}
-      {profile.description && (
+      {hasText(profile.description) && (
         <section
           id="about"
           className="scroll-mt-5 mx-auto max-w-5xl px-5 py-16 text-center sm:px-8 sm:py-24"
@@ -317,7 +350,10 @@ export default function Template2({
 
       {/* Owner Introduction */}
       {(profile.ownerName || profile.ownerPhone || profile.additionalInfo) && (
-        <section className="bg-zinc-950 px-5 py-16 sm:px-8 sm:py-24">
+        <section
+          id={!hasText(profile.description) ? "about" : undefined}
+          className="bg-zinc-950 px-5 py-16 sm:px-8 sm:py-24"
+        >
           <div className="mx-auto grid max-w-7xl gap-8 md:grid-cols-2 md:items-center md:gap-10">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.3em] text-yellow-400">
@@ -341,13 +377,13 @@ export default function Template2({
               )}
             </div>
 
-            <div className="border-l-4 border-yellow-400 py-5 pl-6 sm:pl-7">
-              <p className="whitespace-pre-line break-words text-base leading-8 text-white/65 sm:text-lg sm:leading-9">
-                {profile.additionalInfo ||
-                  profile.description ||
-                  "Creating meaningful memories through photography."}
-              </p>
-            </div>
+            {hasText(profile.description) && (
+              <div className="border-l-4 border-yellow-400 py-5 pl-6 sm:pl-7">
+                <p className="whitespace-pre-line break-words text-base leading-8 text-white/65 sm:text-lg sm:leading-9">
+                  {profile.description}
+                </p>
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -402,10 +438,11 @@ export default function Template2({
       )}
 
       {/* Contact and Other Studio Details */}
-      <section
-        id="contact"
-        className="scroll-mt-5 bg-yellow-400 px-5 py-16 text-black sm:px-8 sm:py-24"
-      >
+           {hasContact && (
+        <section
+          id="contact"
+          className="scroll-mt-5 bg-yellow-400 px-5 py-16 text-black sm:px-8 sm:py-24"
+        >
         <div className="mx-auto max-w-5xl text-center">
           <p className="text-xs font-black uppercase tracking-[0.3em]">
             Let's create something memorable
@@ -458,7 +495,8 @@ export default function Template2({
             </div>
           )}
         </div>
-      </section>
+       </section>
+      )}
 
       {/* Footer */}
       <footer className="bg-black px-5 py-10 text-center sm:px-8">
