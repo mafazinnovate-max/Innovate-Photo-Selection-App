@@ -11,9 +11,13 @@ import Navbar from "@/components/landingpage/Navbar";
 import BuiltAroundYouSection from "@/components/landingpage/BuiltAroundYouSection";
 import FAQCTASection from "@/components/landingpage/FAQCTASection";
 import Footer from "@/components/landingpage/Footer";
-import PicknnovateIntro from "@/components/landingpage/PicknnovateIntro";
+// import PicknnovateIntro from "@/components/landingpage/PicknnovateIntro";
 import { FestiveOffers } from '@/components/festive-offers';
-import ChristmasEffects from "@/components/landingpage/ChristmasEffects";
+// import ChristmasEffects from "@/components/landingpage/ChristmasEffects";
+import NewYearEffects from "@/components/landingpage/NewYearEffects";
+import Galaxy from "@/components/landingpage/Galaxy";
+import NewYearIntro from "@/components/new-year-intro/NewYearIntro";
+
 
 
 const inter = Inter({
@@ -217,7 +221,23 @@ export default async function Home() {
                     __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
                 }}
             />
-            <ChristmasEffects />
+            {/* Full-page star background, behind all content */}
+            <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
+                <Galaxy
+                    density={1.15}
+                    glowIntensity={0.32}
+                    flareIntensity={1.1}
+                    starSpeed={0.5}
+                    mouseRepulsion
+                    clickWarp
+                    starColors={["#fff6e0", "#f6a5cd", "#ffb35c"]}
+                    starSize={0.75}
+                    twinkleIntensity={0.4}
+                />
+            </div>
+            <NewYearIntro />
+            <NewYearEffects/>
+            {/* <ChristmasEffects /> */}
             {/* <PicknnovateIntro />  */}
             <LandingPageSmoothScroll />
             <CursorRibbon />

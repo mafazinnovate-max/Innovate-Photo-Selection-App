@@ -1,0 +1,34 @@
+.particles, .canvas, .trail { position: fixed; inset: 0; pointer-events: none; mix-blend-mode: screen; }
+.particles { z-index: 40; background: url("/newyear/gold-particles.jpg") center / cover; opacity: .16; }
+.canvas { z-index: 41; width: 100%; height: 100%; }
+.trail {
+  z-index: 40;
+  background: url("/newyear/gold-light-trails.jpg") center / cover;
+  -webkit-mask-image: radial-gradient(closest-side, #000 35%, transparent);
+  mask-image: radial-gradient(closest-side, #000 35%, transparent);
+  animation: sweep 4s ease-in-out forwards;
+}
+@keyframes sweep { from { opacity: 0; transform: translateX(-25%); } 40% { opacity: .6; } to { opacity: 0; transform: translateX(20%); } }
+
+.intro {
+  position: fixed; z-index: 42; left: 50%; top: 18%; transform: translateX(-50%);
+  width: min(560px, calc(100% - 32px)); aspect-ratio: 16 / 7; box-sizing: border-box;
+  display: grid; place-items: center; overflow: hidden;
+  border: 1px solid rgba(255, 194, 26, .35); border-radius: 16px;
+  background: #050403 url("/newyear/midnight-background.jpg") center / cover;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .65);
+  animation: appear .9s ease-out;
+}
+.year { width: 76%; height: auto; filter: drop-shadow(0 0 22px rgba(255, 180, 40, .45)); }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+.close { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: 0; background: none; color: #f6e3b0; font-size: 26px; cursor: pointer; }
+
+.controls {
+  position: fixed; z-index: 43; display: flex; flex-wrap: wrap; gap: 8px;
+  left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100% - 96px);
+}
+.button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(255, 194, 26, .5); background: rgba(10, 8, 5, .88); color: #f6e3b0; font: inherit; font-size: 14px; cursor: pointer; touch-action: manipulation; }
+.primary { background: linear-gradient(135deg, #f6e3b0, #ffc21a); color: #171004; }
+.button:focus-visible, .close:focus-visible { outline: 2px solid #fff3c4; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .intro { animation: none; } }

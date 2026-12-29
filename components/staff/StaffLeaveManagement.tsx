@@ -218,24 +218,37 @@ export default function StaffLeaveManagement() {
                     onSubmit={submitLeaveRequest}
                     className="mt-4 flex flex-1 flex-col gap-3.5"
                 >
-                    <div>
-                        <label htmlFor="leaveType" className={`${label} mb-1.5 block`}>
-                            Leave type
-                        </label>
-                        <select
-                            id="leaveType"
-                            value={leaveType}
-                            onChange={(event) => setLeaveType(event.target.value)}
-                            disabled={busy}
-                            className={field}
-                        >
-                            {LEAVE_TYPES.map((item) => (
-                                <option key={item.value} value={item.value}>
-                                    {item.label}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+                   
+<div>
+    <label htmlFor="leaveType" className={`${label} mb-1.5 block`}>
+        Leave type
+    </label>
+    <select
+        id="leaveType"
+        value={leaveType}
+        onChange={(event) => setLeaveType(event.target.value)}
+        disabled={busy}
+        className={field}
+    >
+        {LEAVE_TYPES.map((item) => (
+            <option key={item.value} value={item.value}>
+                {item.label}
+            </option>
+        ))}
+    </select>
+
+    <div className="mt-2 rounded-xl border border-[var(--sp-b)] bg-[var(--sp-s2)] px-3 py-2.5 text-xs leading-5">
+        <p className="text-[var(--sp-tx)]">
+            <span className="font-semibold">Paid Leave:</span>{" "}
+            Earned Leave (EL)
+        </p>
+        <p className="mt-1 text-[var(--sp-mu)]">
+            <span className="font-semibold">Unpaid Leave:</span>{" "}
+            Casual Leave (CL), Sick Leave (SL), Unpaid Leave (LWP)
+        </p>
+    </div>
+</div>
+
 
                     <div>
                         <span id="durationLabel" className={`${label} mb-1.5 block`}>
