@@ -122,12 +122,31 @@ export default function Template3({
       Boolean(item.url?.trim())
   );
 
+   const hasText = (value: string | null | undefined) =>
+    Boolean(value?.trim());
+
+  const hasPackages = packages.length > 0;
+  const hasPortfolio = photos.length > 0;
+
+  const hasAbout =
+    hasText(profile.description) ||
+    hasText(profile.additionalInfo) ||
+    hasText(profile.ownerName) ||
+    hasText(profile.ownerPhone);
+
+  const hasContact =
+    hasText(profile.phoneNumber) ||
+    hasText(profile.email) ||
+    hasText(profile.address) ||
+    hasText(profile.location) ||
+    socialLinks.length > 0;
+
   const navigation = [
     { label: "Home", href: "#home" },
-    { label: "Packages", href: "#packages" },
-    { label: "About", href: "#about" },
-    { label: "Portfolio", href: "#portfolio" },
-    { label: "Contact", href: "#contact" },
+    ...(hasPackages ? [{ label: "Packages", href: "#packages" }] : []),
+    ...(hasAbout ? [{ label: "About", href: "#about" }] : []),
+    ...(hasPortfolio ? [{ label: "Portfolio", href: "#portfolio" }] : []),
+    ...(hasContact ? [{ label: "Contact", href: "#contact" }] : []),
   ];
 
   return (
@@ -268,13 +287,35 @@ export default function Template3({
               </p>
             )}
 
-            <a
-              href="#packages"
-              className="mt-9 inline-flex items-center gap-4 border border-[#d5a16f] px-7 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#e9c39c] transition duration-300 hover:bg-[#d5a16f] hover:text-[#38251f] sm:text-xs"
-            >
-              Explore Our Packages
-              <span aria-hidden="true">→</span>
-            </a>
+                       {hasPackages && (
+              <a
+                href="#packages"
+                className="mt-9 inline-flex items-center gap-4 border border-[#d5a16f] px-7 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#e9c39c] transition duration-300 hover:bg-[#d5a16f] hover:text-[#38251f] sm:text-xs"
+              >
+                Explore Our Packages
+                <span aria-hidden="true">→</span>
+              </a>
+            )}
+
+            {hasPortfolio && (
+              <a
+                href="#portfolio"
+                className="mt-9 ml-3 inline-flex items-center gap-4 border border-[#d5a16f]/50 px-7 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#e9c39c] transition duration-300 hover:bg-[#d5a16f] hover:text-[#38251f] sm:text-xs"
+              >
+                View Our Work
+                <span aria-hidden="true">→</span>
+              </a>
+            )}
+
+            {hasContact && (
+              <a
+                href="#contact"
+                className="mt-9 ml-3 inline-flex items-center gap-4 border border-[#d5a16f]/50 px-7 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#e9c39c] transition duration-300 hover:bg-[#d5a16f] hover:text-[#38251f] sm:text-xs"
+              >
+                Contact Us
+                <span aria-hidden="true">→</span>
+              </a>
+            )}
 
           </div>
         </div>
@@ -348,13 +389,15 @@ export default function Template3({
                     </p>
                   )}
 
-                  <a
-                    href="#contact"
-                    className="mt-9 flex w-full items-center justify-center gap-3 rounded-full border border-[#694437] px-5 py-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#51372d] transition duration-300 hover:bg-[#694437] hover:text-[#f5e5d3] sm:text-xs"
-                  >
-                    Enquire About This Package
-                    <span aria-hidden="true">→</span>
-                  </a>
+                                    {hasContact && (
+                    <a
+                      href="#contact"
+                      className="mt-9 flex w-full items-center justify-center gap-3 rounded-full border border-[#694437] px-5 py-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#51372d] transition duration-300 hover:bg-[#694437] hover:text-[#f5e5d3] sm:text-xs"
+                    >
+                      Enquire About This Package
+                      <span aria-hidden="true">→</span>
+                    </a>
+                  )}
 
                 </article>
               ))}
@@ -365,15 +408,11 @@ export default function Template3({
 
       {/* 3. ABOUT THE STUDIO */}
 
-      {(profile.additionalInfo ||
-        profile.description ||
-        profile.ownerName ||
-        profile.ownerPhone) && (
+           {hasAbout && (
         <section
           id="about"
           className="relative isolate scroll-mt-24 overflow-hidden border-b border-[#d5a16f]/20 bg-[#493027]"
         >
-          <CoverBackground imageUrl={profile.coverPhotoUrl} />
 
           <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-6 py-16 sm:px-10 sm:py-24 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20 lg:px-14">
 
@@ -452,8 +491,6 @@ export default function Template3({
         profile.phoneNumber ||
         profile.email) && (
         <section className="relative isolate overflow-hidden border-b border-[#d5a16f]/20 bg-[#38251f]">
-
-          <CoverBackground imageUrl={profile.coverPhotoUrl} />
 
           <div className="relative z-10 mx-auto max-w-7xl px-6 py-14 sm:px-10 sm:py-20">
 
@@ -631,12 +668,18 @@ export default function Template3({
 
       {/* 6. CONTACT AND FOOTER */}
 
-      <footer
-        id="contact"
-        className="relative isolate scroll-mt-24 overflow-hidden bg-[#38251f] px-6 pt-16 sm:px-10 sm:pt-20"
+           <footer
+        id={hasContact ? "contact" : undefined}
+        className="relative isolate overflow-hidden border-t border-[#d5a16f]/30 bg-gradient-to-b from-[#493027] via-[#38251f] to-[#211612] px-6 pt-16 sm:px-10 sm:pt-20"
       >
-
-        <CoverBackground imageUrl={profile.coverPhotoUrl} />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-32 -top-32 h-80 w-80 rounded-full bg-[#d5a16f]/10 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-40 -left-32 h-80 w-80 rounded-full bg-[#d5a16f]/10 blur-3xl"
+        />
 
         <div className="relative z-10 mx-auto max-w-7xl">
 

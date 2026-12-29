@@ -1407,7 +1407,7 @@ export default function ProfilePage() {
         onSubmit={handleSubmit}
         className="mx-auto max-w-7xl"
       >
-        <div className="flex flex-col gap-5 border-b border-zinc-800 pb-7 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-5 pb-7 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
               Studio Profile
